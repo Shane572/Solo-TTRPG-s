@@ -13,7 +13,7 @@ function home() {
 }
 // ---------- updates (the Android app finds and installs them, this only shows it) ----------
 let U = { s: 'idle' };
-const updText = () => ({ checking: 'Checking…', latest: 'You have the latest version.', available: `Version ${U.build} is ready. ${(U.size / 1048576).toFixed(1)} MB.`, downloading: `Downloading… ${U.p}%`, waiting: 'Tap Update when Android asks. Your stories stay.', failed: esc(U.msg || '') })[U.s] || 'The app looks for a new version when it opens.';
+const updText = () => ({ checking: 'Checking…', latest: 'You have the latest version.', available: `Version ${U.build} is ready. ${(U.size / 1048576).toFixed(1)} MB.`, downloading: `Downloading… ${U.p}%`, waiting: 'Tap Update when Android asks. The app closes to update, so open it again after. Your stories stay.', failed: esc(U.msg || '') })[U.s] || 'The app looks for a new version when it opens.';
 const updBtn = () => U.build && ['available', 'waiting', 'failed'].includes(U.s) ? btn(U.s === 'available' ? 'Update' : 'Try again', 'updGo', {}, 'main') : '';
 function drawUpd() { const h = $('#upd'), m = $('#updrow'); if (h) h.innerHTML = updBtn() || U.s === 'downloading' ? `<b>Update available</b><span>${updText()}</span>${updBtn()}` : ''; if (m) m.innerHTML = `<span><b>Version ${Native.build()}</b><small>${updText()}</small></span>${updBtn() || btn('Check for updates', 'updCheck')}`; }
 window.onUpdate = o => { U = o; drawUpd(); };
