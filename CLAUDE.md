@@ -21,7 +21,7 @@ step, inside a small Java WebView wrapper in `android/`.
 - Some Ironsworn content is non-commercial. Never add payments or ads.
 - The repo is public: no personal details, and no rulebook PDFs.
 - The owner's tablet runs Android 12, and Android's own file picker has been missing or broken on it. Saving goes straight to
-  Downloads through MediaStore; PDFs and backups can arrive by Share or Open with (`receive` in `MainActivity.java`).
+  Downloads through MediaStore; they use File Manager +. PDFs and backups can arrive by Share or Open with (`receive` in `MainActivity.java`).
   Do not make anything depend on the system picker.
 - Saved stories belong to the address in `MainActivity.HOST` and the `sr:` localStorage keys. Changing either loses them.
 - Every version must open. Test before pushing.

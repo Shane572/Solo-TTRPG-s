@@ -34,6 +34,8 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="application/pdf" />
                 <data android:mimeType="application/json" />
+                <!-- What some file managers call a backup file -->
+                <data android:mimeType="application/octet-stream" />
             </intent-filter>
         </activity>
         <receiver android:name=".InstallResult" android:exported="false" />
