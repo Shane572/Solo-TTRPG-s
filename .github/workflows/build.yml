@@ -1,0 +1,45 @@
+name: Build and release
+
+on:
+  push:
+    branches: [main]
+    # Only changes to the app itself make a new version.
+    paths: ['app/**', 'android/**', '.github/workflows/build.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Check the scripts for mistakes
+        run: find app -name '*.js' -not -path '*/lib/*' -print0 | xargs -0 -n1 node --check
+
+      - name: Build
+        shell: pwsh
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+        run: |
+          if (-not $env:SIGNING_KEY) { throw 'The SIGNING_KEY secret is missing. See CLAUDE.md.' }
+          [IO.File]::WriteAllBytes("$PWD/android/signing.keystore", [Convert]::FromBase64String($env:SIGNING_KEY))
+          ./android/build.ps1 -Code ${{ github.run_number }}
+
+      # Published straight away, so the tablet offers it next time the app opens.
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "build-${{ github.run_number }}" Solo-RPG-table.apk
+          --target "$GITHUB_SHA" --latest --title "Solo RPG table, version ${{ github.run_number }}"
+          --notes "The app updates itself from here. For a first install, download Solo-RPG-table.apk below and open it on your tablet."

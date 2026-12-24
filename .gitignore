@@ -1,0 +1,6 @@
+# The key that signs the app. It must never be public, and must never be lost.
+android/signing.keystore
+android/build/
+*.apk
+node_modules/
+.claude/settings.local.json
