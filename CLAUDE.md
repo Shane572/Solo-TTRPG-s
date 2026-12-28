@@ -30,6 +30,8 @@ step, inside a small Java WebView wrapper in `android/`.
 
 - `app/core.js`: saving, undo, dice (every roll goes through `dice()`), tables, journal, backup, shared UI helpers
 - `app/app.js`: shelf, updates banner, play screen, dice tray, sketchbook, PDF reader, wiring (`data-a="x"` calls `A.x`)
+- `app/sheets.js`: adding PDFs, My PDFs, and filling in character sheet PDFs. PDFs live once in IndexedDB (`Books.list`,
+  `kind: 'sheet'` for sheets); what is written on one belongs to the story, in `C.sheets`
 - `app/games/*.js`: one file for each game, registered in `G`
 - `app/data-ironsworn.js`: generated from `vendor-data/` by `node tools/build-data.js`. Do not edit it by hand.
 - `android/build.ps1`: builds the APK without Gradle, on Windows or Linux

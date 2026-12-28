@@ -11,6 +11,7 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
 import android.provider.OpenableColumns;
+import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
@@ -41,7 +42,7 @@ public class MainActivity extends Activity implements Updater.Listener {
     private Updater updater;
     private long checked;
     private ValueCallback<Uri[]> picking;
-    private String saveText;
+    private byte[] saving;
     // A file sent here from another app, waiting for the page to collect it.
     private volatile Uri incoming, handing;
 
@@ -189,20 +190,30 @@ public class MainActivity extends Activity implements Updater.Listener {
         }
 
         @JavascriptInterface
-        public void saveFile(final String name, final String type, final String text) {
+        public void saveFile(String name, String type, String text) {
+            save(name, type, text.getBytes(StandardCharsets.UTF_8));
+        }
+
+        /** For files that are not text, such as a filled-in sheet. */
+        @JavascriptInterface
+        public void saveBytes(String name, String type, String base64) {
+            save(name, type, Base64.decode(base64, Base64.DEFAULT));
+        }
+
+        private void save(final String name, final String type, final byte[] data) {
             if (Build.VERSION.SDK_INT >= 29) {
-                saveToDownloads(name, type, text);
+                saveToDownloads(name, type, data);
                 return;
             }
             runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
-                    saveText = text;
+                    saving = data;
                     Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(type).putExtra(Intent.EXTRA_TITLE, name);
                     try {
                         startActivityForResult(i, SAVE);
                     } catch (ActivityNotFoundException e) {
-                        saveText = null;
+                        saving = null;
                         toast("This device has no place to save files.");
                     }
                 }
@@ -212,16 +223,16 @@ public class MainActivity extends Activity implements Updater.Listener {
 
     // ---------- saving ----------
 
-    private void saveToDownloads(String name, String type, String text) {
+    private void saveToDownloads(String name, String type, byte[] data) {
         ContentValues v = new ContentValues();
         v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
-        v.put(MediaStore.MediaColumns.MIME_TYPE, name.endsWith(".json") ? "application/json" : "application/octet-stream");
+        v.put(MediaStore.MediaColumns.MIME_TYPE, name.endsWith(".json") || name.endsWith(".pdf") ? type : "application/octet-stream");
         v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Solo RPG");
         Uri u = null;
         try {
             u = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
             try (OutputStream out = getContentResolver().openOutputStream(u)) {
-                out.write(text.getBytes(StandardCharsets.UTF_8));
+                out.write(data);
             }
             toast("Saved in Downloads, in the Solo RPG folder.");
         } catch (Exception e) {
@@ -237,15 +248,15 @@ public class MainActivity extends Activity implements Updater.Listener {
             picking.onReceiveValue(uri == null ? null : new Uri[]{uri});
             picking = null;
         } else if (code == SAVE) {
-            String text = saveText;
-            saveText = null;
+            byte[] bytes = saving;
+            saving = null;
             if (uri == null) return;
-            if (text == null) {
+            if (bytes == null) {
                 toast("That did not save. Please try again.");
                 return;
             }
             try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
-                out.write(text.getBytes(StandardCharsets.UTF_8));
+                out.write(bytes);
                 toast("Saved.");
             } catch (Exception e) {
                 toast("That did not save. Try a different folder.");

@@ -7,7 +7,7 @@ const TABS = [['story', 'Story'], ['play', 'Now'], ['sheet', 'Character'], ['tab
 function home() {
   C = null; undoStack = []; lastJson = ''; document.body.dataset.game = 'home'; document.title = 'Solo RPG table';
   const go = index.filter(x => G[x.game]);
-  $('#app').innerHTML = `<main class="home"><header><h1>What will you play tonight?</h1><div class="row">${btn('New to this? Start here', 'learn')}${btn('Restore a backup', 'restore')}</div></header><div id="upd"></div>
+  $('#app').innerHTML = `<main class="home"><header><h1>What will you play tonight?</h1><div class="row">${btn('New to this? Start here', 'learn')}${Books.list.length ? btn('My PDFs', 'library') : ''}${btn(icon('plus') + ' Add a game or sheet', 'add', {}, 'main')}</div></header><div id="upd"></div>
   ${go.length ? `<section class="cont" aria-label="Your stories">${go.map(x => `<div class="save" data-g="${x.game}"><button data-a="open" data-id="${x.id}"><b>${esc(x.name || G[x.game].name)}</b><span>${esc([x.hero, x.sub].filter(Boolean).join('. ') || G[x.game].name)}</span><small>${when(x.updated)}</small></button><button class="dot" data-a="saveMenu" data-id="${x.id}" aria-label="Options for ${esc(x.name)}">${icon('more')}</button></div>`).join('')}</section>` : ''}
   <section class="posters">${ORDER.map(k => { const g = G[k]; return `<button class="poster" data-a="about" data-g="${k}">${ART[k]}<span class="cap"><b>${g.name}</b><em>${g.tag}</em><span>${g.short}</span></span></button>`; }).join('')}</section></main>`; drawUpd();
 }
@@ -28,7 +28,7 @@ A.home = () => { save(); closeSheet(); home(); };
 
 // ---------- the table ----------
 function enter() {
-  document.body.dataset.game = C.game; ui.tab = 'play'; ui.q = ''; ui.filter = 'all'; ui.stick = true; ui.shown = 120; SK.doc = null;
+  document.body.dataset.game = C.game; ui.tab = 'play'; ui.q = ''; ui.filter = 'all'; ui.stick = true; ui.shown = 120; ui.full = false; SK.doc = null; Sheets.id = null;
   $('#app').innerHTML = `<div class="play"><header class="top"><button data-a="home" class="sq" aria-label="Back to the shelf">${icon('back')}</button><div class="who"><b id="ttl"></b><small id="sub"></small></div><div id="meters"></div><button data-a="undo" class="sq" aria-label="Undo">${icon('undo')}</button><button data-a="menu" class="sq" aria-label="Menu">${icon('menu')}</button></header>
   <section class="story" aria-label="Story"><div class="tools"><input id="find" type="search" placeholder="Search the journal" aria-label="Search the journal"><button data-a="filter" id="fil">Hide rolls</button><button data-a="scene">${icon('plus')} Scene</button></div><div id="log"></div><div class="pen"><textarea id="pen" rows="2" placeholder="Write what happens…" aria-label="Write what happens"></textarea><div class="row"><button data-a="spur" class="quiet">I’m stuck</button><button class="main" data-a="note">${icon('pen')} Add to journal</button></div></div></section>
   <section class="panel" id="panel" aria-live="off"></section>
@@ -46,15 +46,16 @@ function drawPanel(fresh) {
   const p = $('#panel'), g = G[C.game], y = p.scrollTop; $('.play').dataset.tab = ui.tab;
   for (const b of document.querySelectorAll('.tabs button')) b.setAttribute('aria-current', b.dataset.t === ui.tab);
   const t = ui.tab === 'story' ? (ui.last || 'play') : ui.tab; if (ui.tab !== 'story') ui.last = ui.tab;
-  if (t === 'book' && !fresh && $('#pdf')) return; if (t === 'map' && !fresh && $('#cv') && !g.map) return;
-  p.dataset.t = t; p.innerHTML = { play: g.play, sheet: g.sheet, tables: tablesTab, notes: notesTab, map: mapTab, book: bookTab }[t]();
-  p.scrollTop = fresh ? 0 : y; $('.reg.cur')?.scrollIntoView({ block: 'nearest', inline: 'center' }); if (fresh) p.scrollTop = 0; if (t === 'map') SK.init(); if (t === 'book') Books.show();
+  $('.play').classList.toggle('full', !!ui.full && (t === 'book' ? !!readable() : t === 'sheet' && !!Sheets.cur()));
+  if (t === 'book' && !fresh && $('#pdf')) return; if (t === 'sheet' && !fresh && $('#shbox') && $('#shbox').dataset.id === C.sheet) return; if (t === 'map' && !fresh && $('#cv') && !g.map) return;
+  p.dataset.t = t; p.innerHTML = { play: g.play, sheet: sheetTab, tables: tablesTab, notes: notesTab, map: mapTab, book: bookTab }[t]();
+  p.scrollTop = fresh ? 0 : y; $('.reg.cur')?.scrollIntoView({ block: 'nearest', inline: 'center' }); if (fresh) p.scrollTop = 0; if (t === 'map') SK.init(); if (t === 'book') Books.show(); if (t === 'sheet') Sheets.show();
 }
 A.tab = d => { closeSheet(); setTab(d.t); };
 A.filter = () => { ui.filter = ui.filter === 'all' ? 'w' : 'all'; $('#fil').textContent = ui.filter === 'all' ? 'Hide rolls' : 'Show rolls'; drawLog(); };
 const SPUR = ['What can you smell or hear?', 'What do you almost say?', 'What are you afraid is true?', 'What small thing goes right?', 'What has changed since you were last here?', 'Who would you tell about this?', 'What are you hiding?', 'What does this place remind you of?', 'What would make this worse?', 'What do you take with you?', 'What do you want, right now, more than being safe?'];
 A.spur = () => sheet('When you are stuck', `<div class="big"><p>${pick(SPUR)}</p></div><p>One line is plenty. Fragments are fine. You can also skip it and just roll.</p><div class="row end">${btn('Another question', 'spur')}${btn('Two random words', 'spark', { t: 'classic/oracles/action_and_theme/action,classic/oracles/action_and_theme/theme', h: 'Two words' })}${btn('Write', 'writeUp', {}, 'main')}</div>`);
-A.menu = () => { sheet('Menu', `<div class="opts long">${[['learn', 'How solo games work', 'The basics, with an example of play'], ['exportMd', 'Save the journal', 'A text file you can read, print or share'], ['backup', 'Back up this story', 'Everything, so you can restore it on any device']].map(x => `<button data-a="${x[0]}"><b>${x[1]}</b><span>${x[2]}</span></button>`).join('')}</div><h3>Settings</h3>${[['own', 'I’ll roll my own dice', 'The app asks for the numbers instead of rolling'], ['coach', 'Show beginner tips', 'Short explanations on the Now screen'], ['big', 'Bigger text', '']].map(x => `<button class="chk ${S[x[0]] ? 'on' : ''}" data-a="set" data-k="${x[0]}" aria-pressed="${!!S[x[0]]}"><i>${S[x[0]] ? icon('check') : ''}</i><span>${x[1]}${x[2] ? `<small>${x[2]}</small>` : ''}</span></button>`).join('')}${window.Native?.build ? '<h3>App</h3><div id="updrow"></div>' : ''}<details class="sect"><summary>Credits and licence</summary><p class="hint">${esc(G[C.game].credit)}</p><p class="hint">PDF reader: PDF.js by Mozilla, Apache License 2.0.</p></details><p class="hint">Stories live only on this device. Back up the ones you care about.</p>`); drawUpd(); };
+A.menu = () => { sheet('Menu', `<div class="opts long">${[['learn', 'How solo games work', 'The basics, with an example of play'], ['exportMd', 'Save the journal', 'A text file you can read, print or share'], ['backup', 'Back up this story', 'The journal, character, maps and filled-in sheets. Rulebook PDFs are not included']].map(x => `<button data-a="${x[0]}"><b>${x[1]}</b><span>${x[2]}</span></button>`).join('')}</div><h3>Settings</h3>${[['own', 'I’ll roll my own dice', 'The app asks for the numbers instead of rolling'], ['coach', 'Show beginner tips', 'Short explanations on the Now screen'], ['big', 'Bigger text', '']].map(x => `<button class="chk ${S[x[0]] ? 'on' : ''}" data-a="set" data-k="${x[0]}" aria-pressed="${!!S[x[0]]}"><i>${S[x[0]] ? icon('check') : ''}</i><span>${x[1]}${x[2] ? `<small>${x[2]}</small>` : ''}</span></button>`).join('')}${window.Native?.build ? '<h3>App</h3><div id="updrow"></div>' : ''}<details class="sect"><summary>Credits and licence</summary><p class="hint">${esc(G[C.game].credit)}</p><p class="hint">PDF reader: PDF.js by Mozilla, Apache License 2.0.</p></details><p class="hint">Stories live only on this device. Back up the ones you care about.</p>`); drawUpd(); };
 A.set = d => { S[d.k] = !S[d.k]; saveSettings(); document.documentElement.classList.toggle('big', S.big); A.menu(); draw(); };
 
 // ---------- dice tray ----------
@@ -127,10 +128,10 @@ const Books = {
   keep() { LS.set('sr:books', Books.list); }, cur: () => Books.list.find(b => b.id === Books.id),
   async lib() { if (!Books.pdf) { Books.pdf = await import('./lib/pdf.min.mjs'); Books.pdf.GlobalWorkerOptions.workerSrc = './lib/pdf.worker.min.mjs'; } return Books.pdf; },
   async show() { if (C.book && Books.list.some(b => b.id === C.book)) { try { await Books.load(C.book); } catch { if ($('#pdfmsg')) $('#pdfmsg').textContent = 'This PDF could not be opened. Remove it and add it again.'; } } },
-  async load(id) { const L = await Books.lib(); if (Books.id !== id || !Books.doc) { const b = await DB.get('books', id); if (!b) throw Error('missing'); Books.doc?.destroy(); Books.doc = await L.getDocument({ data: new Uint8Array(b.slice(0)), standardFontDataUrl: './lib/standard_fonts/', useSystemFonts: false, isEvalSupported: false }).promise; Books.id = id; } const m = Books.cur(); m.pages = Books.doc.numPages; Books.keep(); await Books.page(m.page || 1); },
+  async load(id) { const L = await Books.lib(); if (Books.id !== id || !Books.doc) { const b = await DB.get('books', id); if (!b) throw Error('missing'); Books.doc?.destroy(); Books.doc = await openPdf(L, b); Books.id = id; } const m = Books.cur(); m.pages = Books.doc.numPages; Books.keep(); await Books.page(m.page || 1); },
   async page(n) {
     if (!Books.doc) return; const m = Books.cur(); m.page = clamp(n, 1, Books.doc.numPages); Books.keep(); const cv = $('#pdf'); if (!cv) return;
-    Books.busy?.cancel(); const p = await Books.doc.getPage(m.page); if (!$('#pdfbox')) return; const w = $('#pdfbox').clientWidth, v0 = p.getViewport({ scale: 1 }), dpr = Math.min(2, devicePixelRatio || 1), sc = w / v0.width * Books.zoom, v = p.getViewport({ scale: sc * dpr }); if (!$('#pdf')) return;
+    const run = Books.run = (Books.run || 0) + 1, p = await Books.doc.getPage(m.page); if (run !== Books.run || !$('#pdfbox')) return; Books.busy?.cancel(); const w = $('#pdfbox').clientWidth, v0 = p.getViewport({ scale: 1 }), dpr = Math.min(2, devicePixelRatio || 1), sc = w / v0.width * Books.zoom, v = p.getViewport({ scale: sc * dpr }); if (!$('#pdf')) return;
     cv.width = v.width; cv.height = v.height; cv.style.width = v.width / dpr + 'px'; Books.busy = p.render({ canvasContext: cv.getContext('2d'), viewport: v }); try { await Books.busy.promise; } catch (e) { if (e.name !== 'RenderingCancelledException') throw e; }
     if ($('#pdfpg')) { $('#pdfpg').value = m.page; $('#pdfof').textContent = `of ${m.pages}`; $('#pdfmark').textContent = m.marks?.some(x => x.p === m.page) ? 'Marked' : 'Mark page'; } if ($('#pdfmsg')) $('#pdfmsg').textContent = '';
   }
@@ -138,19 +139,8 @@ const Books = {
 const readable = () => Books.list.find(x => x.id === C.book);
 function bookTab() {
   const b = readable();
-  return `<div class="row shelf">${Books.list.map(x => btn(esc(x.n), 'bkOpen', { id: x.id }, x.id === C.book ? 'on' : '')).join('')}${btn(icon('plus') + ' Add a PDF', 'addBook')}${b ? btn('Show the rules summary', 'bkOpen', { id: '' }) : ''}</div>${b ? `<div class="pdfbar row">${btn(icon('prev'), 'pg', { n: -1 }, 'sq')}<input id="pdfpg" type="number" inputmode="numeric" min="1" value="${b.page || 1}" aria-label="Page"><span id="pdfof">of ${b.pages || '…'}</span>${btn(icon('next'), 'pg', { n: 1 }, 'sq')}${btn(icon('minus'), 'pz', { n: -.25 }, 'sq')}${btn(icon('plus'), 'pz', { n: .25 }, 'sq')}<button id="pdfmark" data-a="pmark">Mark page</button>${btn('Find', 'pfind')}${btn('Contents', 'pcont')}</div><p id="pdfmsg" class="hint">Opening…</p><div id="pdfbox"><canvas id="pdf"></canvas></div><div class="row">${btn('Remove this PDF from the app', 'bkDel', { id: b.id }, 'danger')}</div>` : `<div class="rules">${G[C.game].rules()}</div>`}`;
+  return `<div class="row shelf">${Books.list.filter(x => x.kind !== 'sheet' || x.id === C.book).map(x => btn(esc(x.n), 'bkOpen', { id: x.id }, x.id === C.book ? 'on' : '')).join('')}${btn(icon('plus') + ' Add a PDF', 'addBook')}${b ? btn('Show the rules summary', 'bkOpen', { id: '' }) : ''}</div>${b ? `<div class="pdfbar row">${btn(icon('prev'), 'pg', { n: -1 }, 'sq')}<input id="pdfpg" type="number" inputmode="numeric" min="1" value="${b.page || 1}" aria-label="Page"><span id="pdfof">of ${b.pages || '…'}</span>${btn(icon('next'), 'pg', { n: 1 }, 'sq')}${btn(icon('minus'), 'pz', { n: -.25 }, 'sq')}${btn(icon('plus'), 'pz', { n: .25 }, 'sq')}<button id="pdfmark" data-a="pmark">Mark page</button>${btn('Find', 'pfind')}${btn('Contents', 'pcont')}${fullBtn()}</div><p id="pdfmsg" class="hint">Opening…</p><div id="pdfbox"><canvas id="pdf"></canvas></div><div class="row">${btn('Remove this PDF from the app', 'bkDel', { id: b.id }, 'danger')}</div>` : `<div class="rules">${G[C.game].rules()}</div>`}`;
 }
-A.addBook = () => { const i = $('#file'); i.accept = 'application/pdf,.pdf'; i.value = ''; i.onchange = async () => { const f = i.files[0]; if (f) { toast('Adding the book…'); addPdf(f.name, await f.arrayBuffer().catch(() => null)); } }; i.click(); };
-const isPdf = buf => new TextDecoder('latin1').decode(buf.slice(0, 1024)).includes('%PDF');
-async function addPdf(name, buf) {
-  if (!buf) return toast('That file could not be read.'); if (!isPdf(buf)) return toast('That file is not a PDF.');
-  const id = uid(), n = name.replace(/\.pdf$/i, '');
-  try { await DB.put('books', id, buf); } catch { return toast('That PDF could not be saved. The device may be out of space.'); }
-  Books.list.push({ id, n, page: 1, marks: [] }); Books.keep();
-  if (C) { C.book = id; save(); setTab('book'); return toast('Book added.'); }
-  sheet('Book added', `<p><b>${esc(n)}</b> is ready to read. Which story is it for?</p><div class="toc">${index.filter(x => G[x.game]).map(x => btn(`<span>${esc(x.name || G[x.game].name)}</span>`, 'bookFor', { id: x.id, b: id })).join('')}${btn('<span>A new story</span>', 'bookFor', { b: id })}</div>`);
-}
-A.bookFor = d => { closeSheet(); if (d.id) A.open({ id: d.id }); else A.newGame({ g: 'book' }); if (!C) return; C.book = d.b; save(); if (d.id) setTab('book'); };
 // On Android, a file can also arrive from another app: Share, or Open with.
 window.onIncoming = async () => {
   const name = window.Native?.incoming?.(); if (!name) return; toast('Opening the file…');
@@ -158,7 +148,7 @@ window.onIncoming = async () => {
   if (!buf) return toast('That file could not be read.'); if (isPdf(buf)) return addPdf(name, buf); restoreText(new TextDecoder().decode(buf));
 };
 window.noPicker = pdf => sheet('Use your Files app', `<p>This tablet has no file picker for apps to use, but there is another way in.</p><ol><li>Open your tablet’s <b>Files</b> app.</li><li>Find the ${pdf ? 'PDF' : 'backup. The app saves them in Downloads, in the Solo RPG folder'}.</li><li>Hold it, then choose <b>Share</b> or <b>Open with</b>, and pick <b>Solo RPG table</b>.</li></ol>`);
-A.bkOpen = d => { C.book = d.id; save(); setTab('book'); }; A.bkDel = d => confirmBox('Remove this PDF?', 'It is only removed from this app. Your original file is not touched.', 'Remove it', () => { DB.del('books', d.id).catch(() => {}); Books.list = Books.list.filter(b => b.id !== d.id); Books.keep(); if (Books.id === d.id) { Books.doc?.destroy(); Books.doc = Books.id = null; } C.book = ''; save(); setTab('book'); });
+A.bkOpen = d => { C.book = d.id; save(); setTab('book'); }; A.bkDel = d => confirmBox('Remove this PDF?', 'It is only removed from this app. Your original file is not touched.', 'Remove it', () => { dropPdf(d.id); C.book = ''; save(); setTab('book'); });
 A.pg = d => { $('#panel').scrollTop = 0; Books.page((Books.cur()?.page || 1) + +d.n); }; A.pz = d => { Books.zoom = clamp(Books.zoom + +d.n, 1, 3); Books.page(Books.cur().page); }; A.pgo = d => { closeSheet(); $('#panel').scrollTop = 0; Books.page(+d.p); };
 A.pmark = () => { const m = Books.cur(); if (!m) return; m.marks ||= []; const i = m.marks.findIndex(x => x.p === m.page); if (i >= 0) { m.marks.splice(i, 1); Books.keep(); return Books.page(m.page); } sheet('Mark this page', `<label>What is on it?<input id="mk" placeholder="Combat rules"></label><div class="row end">${btn('Mark it', 'pmarkGo', {}, 'main')}</div>`); };
 A.pmarkGo = () => { const m = Books.cur(); m.marks.push({ p: m.page, n: $('#mk').value.trim() || 'Page ' + m.page }); m.marks.sort((a, b) => a.p - b.p); Books.keep(); closeSheet(); Books.page(m.page); };
@@ -182,9 +172,9 @@ document.addEventListener('change', e => { const t = e.target; if (t.dataset.c &
 document.addEventListener('submit', e => { const f = e.target.dataset.f; if (!f) return; e.preventDefault(); if (f === 'pfind') { const q = $('#pq').value.trim(); if (q && Books.doc) findInBook(q); return; } const i = $('#new-' + f), v = i.value.trim(); if (!v) return; C[f].push({ id: uid(), n: v, note: '' }); save(); draw(); $('#new-' + f).focus(); });
 document.addEventListener('toggle', e => { const d = e.target; if (d.dataset?.k) { ui.open.delete(d.dataset.k); ui.open.delete('!' + d.dataset.k); ui.open.add((d.open ? '' : '!') + d.dataset.k); } }, true);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target.id === 'pen') A.note(); });
-let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (!C) return; if ($('#cv') && SK.doc) SK.size(); if ($('#pdf') && Books.doc) Books.page(Books.cur().page); }, 250); });
+let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (!C) return; if ($('#cv') && SK.doc) SK.size(); if ($('#pdf') && Books.doc) Books.page(Books.cur().page); const b = $('#shbox'); if (b && Math.abs(b.clientWidth - Sheets.w) > 2) Sheets.page(); else if (b) Sheets.reveal(); }, 250); });
 // The Android back button: close what is open, then step back towards the shelf.
-window.onBack = () => { if ($('#owndice').classList.contains('open')) return true; if (closeSheet()) return true; if (C && ui.tab !== 'play') { setTab('play'); return true; } if (C) { A.home(); return true; } return false; };
+window.onBack = () => { if ($('#owndice').classList.contains('open')) return true; if (closeSheet()) return true; if (C && $('.play.full')) { A.full(); return true; } if (C && ui.tab !== 'play') { setTab('play'); return true; } if (C) { A.home(); return true; } return false; };
 document.documentElement.classList.toggle('big', S.big);
 home();
 if (window.Native?.ready) { Native.ready(); onIncoming(); }

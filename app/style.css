@@ -108,3 +108,22 @@ table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:7px 10px
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 #upd:not(:empty){display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;margin:0 24px 14px;padding:12px 12px 12px 18px;border-radius:10px;background:#f4ede0;color:#231d1c;flex:none}#upd span{flex:1 1 220px}#upd button{background:#a3322c;color:#fff;border-color:transparent}
 #updrow{display:flex;gap:12px;align-items:center;justify-content:space-between}#updrow small{display:block;color:var(--dim)}
+
+/* character sheet PDFs. The paper is always white, whatever the game's colours are. */
+.got{color:var(--good)}.got b{color:var(--ink)}.home header .row{justify-content:flex-end}
+#shbar{display:grid;gap:8px}#shbar:empty{display:none}#shmsg:empty{display:none}
+#shbox{overflow:auto;background:#fff;border-radius:6px;min-height:200px;color-scheme:light}.shpg{position:relative;overflow:hidden;color:#000}.shpg>canvas{display:block;width:100%;height:100%}
+.annotationLayer{position:absolute;inset:0;transform-origin:0 0}.annotationLayer section{position:absolute;margin:0;transform-origin:0 0}
+.annotationLayer :is(input,textarea,select){position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;padding:0 2px;border:0;border-radius:2px;background-color:#3b7ddd1f;font:9px/1.25 Arial,sans-serif;color:#000;resize:none}
+.annotationLayer select{appearance:none}.annotationLayer .comb{font-family:monospace;padding:0 0 0 2px}.annotationLayer :disabled{background-color:transparent;opacity:1}
+.annotationLayer :is(input,textarea,select):focus{outline:2px solid #1f5fc4;outline-offset:1px;background-color:#fff}
+.annotationLayer :is(input[type=checkbox],input[type=radio]){appearance:none;padding:0;background-position:center;background-size:86% 86%;background-repeat:no-repeat}.annotationLayer input[type=radio]{border-radius:50%}
+.annotationLayer input[type=checkbox]:checked{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1 1l8 8M9 1l-8 8' stroke='%2310245a' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E")}.annotationLayer input[type=radio]:checked{background-image:radial-gradient(circle,#10245a 45%,#0000 50%)}
+.shpg:not([data-tool=fill]){cursor:crosshair}.shpg:not([data-tool=fill]) .annotationLayer{pointer-events:none}
+.mk{position:absolute;color:#10245a;font-family:Arial,sans-serif;line-height:1.35;white-space:pre;min-width:.5em;min-height:1.35em;cursor:move;touch-action:none;user-select:none}.mk[contenteditable]:focus{cursor:text;user-select:text;touch-action:auto;outline:2px solid #1f5fc4;outline-offset:2px;background:#ffffffd9}
+.mk.sel{outline:2px dashed #1f5fc4;outline-offset:2px}.mk.tick{width:1em;height:1em;min-height:0;line-height:0;padding:0;border:0;display:block;border-radius:0;background:none}.mk svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;overflow:visible}.mk::before{content:"";position:absolute;inset:-6px}
+@media(min-width:900px){.play.full{grid-template-columns:0 minmax(0,1fr)}.play.full .story{visibility:hidden;overflow:hidden}}
+@media(max-width:899px){.wide-only{display:none}}
+.panel{scrollbar-gutter:stable}
+/* With the keyboard up there is no room for a pinned toolbar over the page. */
+@media(max-height:560px){.pdfbar{position:static}}

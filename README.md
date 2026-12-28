@@ -8,7 +8,17 @@ character sheets, oracles, maps, a sketchbook and a PDF reader, and it works off
 - **Breathless**, zombie survival horror by Fari RPGs
 - **Ironsworn** and **Ironsworn: Delve**, dark fantasy by Shawn Tomkin
 - **Firelights**, relight the beacons in a dead land, by Fari RPGs
-- **Your own rulebook**: read a PDF you own next to your journal, with a sheet you can shape to fit
+- **Your own rulebook**: read a PDF you own next to your journal, with its character sheet
+
+## Adding your own game and character sheet
+
+1. Tap **Add a game or sheet** on the first screen and choose what it is. Or, in your Files app, hold the PDF,
+   tap **Share** and choose **Solo RPG table**.
+2. Read the rulebook under **Book**. Fill in the sheet under **Character**.
+
+Sheets with boxes to fill in work like an interactive PDF: tap a box and type, or tap to tick. On a sheet without
+them, choose **Write anywhere** and tap where the words should go. Everything saves as you go, and Undo works.
+**More** saves a filled copy as a normal PDF. Sums that a PDF works out by itself have to be typed in.
 
 ## Getting it onto your tablet
 
@@ -21,6 +31,7 @@ After that the app updates itself. When there is a new version, the first screen
 
 Stories live only on the tablet, and uninstalling the app deletes them. Use **Back up this story** in
 the menu now and then. Backups go to Downloads, in the Solo RPG folder.
+They include your filled-in sheets, but not rulebook PDFs.
 
 ## Credits and licences
 

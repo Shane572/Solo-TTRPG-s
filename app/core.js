@@ -38,7 +38,7 @@ const saveSoon = () => { clearTimeout(saveTimer); saveTimer = setTimeout(save, 5
 for (const ev of ['pagehide', 'visibilitychange']) addEventListener(ev, () => { save(); });
 A.undo = () => {
   if (!undoStack.length) return toast('Nothing to undo.');
-  const j = undoStack.pop(); C = JSON.parse(j); lastJson = j; LS.set('sr:c:' + C.id, j); closeSheet(); draw(); toast('Undone.');
+  const j = undoStack.pop(); C = JSON.parse(j); lastJson = j; LS.set('sr:c:' + C.id, j); closeSheet(); draw(); if ($('#shbox')) Sheets.page(); toast('Undone.');
 };
 
 // ---------- files too big for localStorage (PDF books, sketches) ----------
@@ -164,8 +164,10 @@ A.sceneIdea = async () => { const g = G[C.game], place = await g.place(), a = aw
 A.sceneGo = () => { const h = $('#sh').value.trim() || 'A new scene'; log({ k: 'scene', h, b: $('#sb').value.trim() }); C.scene = h; ui.stick = true; closeSheet(); save(); draw(); };
 
 // ---------- files in and out ----------
-function saveFile(name, text, type = 'text/plain') {
-  if (window.Native?.saveFile) return Native.saveFile(name, type, text);
+const toB64 = bytes => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.slice(r.result.indexOf(',') + 1)); r.onerror = () => no(r.error); r.readAsDataURL(new Blob([bytes])); });
+const fromB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer;
+async function saveFile(name, text, type = 'text/plain') {
+  if (window.Native?.saveFile) return typeof text === 'string' ? Native.saveFile(name, type, text) : Native.saveBytes(name, type, await toB64(text));
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 const fname = s => (s || 'story').replace(/[^\w -]+/g, '').trim().replace(/\s+/g, '-').slice(0, 50) || 'story';
@@ -174,13 +176,16 @@ A.exportMd = () => {
   for (const e of C.log) L.push(e.k === 'scene' ? `\n## ${e.h}\n${e.b || ''}` : e.k === 'note' ? `\n${e.b}\n` : `> **${e.h}**${e.tl || e.tier != null ? ` (${e.tl || TIER[e.tier]})` : ''} ${e.b || ''}${e.dice ? ` [${e.dice.map(d => d.v).join(', ')}]` : ''}\n`);
   saveFile(fname(C.name) + '.md', L.join('\n'), 'text/markdown');
 };
-A.backup = async () => { save(); let sk = null; try { sk = await DB.get('sketch', C.id); } catch { /* no sketches */ } saveFile(fname(C.name) + '-backup.json', JSON.stringify({ app: 'solo-rpg', v: 1, campaign: C, sketch: sk || null }), 'application/json'); };
-A.restore = () => { const i = $('#file'); i.accept = '.json,application/json'; i.value = ''; i.onchange = async () => { if (i.files[0]) restoreText(await i.files[0].text()); }; i.click(); };
+A.backup = async () => { save(); let sk = null; try { sk = await DB.get('sketch', C.id); } catch { /* no sketches */ }
+  const files = []; for (const id of new Set((C.sheets || []).map(s => s.b))) { const m = Books.list.find(b => b.id === id), b = await DB.get('books', id).catch(() => null); if (m && b) files.push({ id, n: m.n, size: m.size, kind: 'sheet', data: await toB64(b) }); }
+  saveFile(fname(C.name) + '-backup.json', JSON.stringify({ app: 'solo-rpg', v: 1, campaign: C, sketch: sk || null, files }), 'application/json'); };
+A.restore = () => { const i = $('#file'); i.accept = '.json,application/json'; i.value = ''; i.onchange = async () => { if (i.files[0]) closeSheet(), restoreText(await i.files[0].text()); }; i.click(); };
 async function restoreText(text) {
   if (C) save();
   try { const j = JSON.parse(text); if (j.app !== 'solo-rpg' || !j.campaign || !G[j.campaign.game]) throw 0;
     const c = j.campaign; if (index.some(x => x.id === c.id)) { c.id = uid(); c.name += ' (copy)'; }
     if (j.sketch) await DB.put('sketch', c.id, j.sketch);
+    for (const f of j.files || []) if (!Books.list.some(b => b.id === f.id)) { await DB.put('books', f.id, fromB64(f.data)); Books.list.push({ id: f.id, n: f.n, size: f.size, kind: f.kind, page: 1, marks: [] }); Books.keep(); }
     C = c; lastJson = ''; save(); C = null; home(); toast('Story restored.');
   } catch { toast('That file is not a backup from this app.'); }
 }
