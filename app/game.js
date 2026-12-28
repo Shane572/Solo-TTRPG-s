@@ -189,6 +189,6 @@ const heroSheet = () => {
   <div class="card"><label>Gear and other notes<textarea data-m="hero.gear" rows="4">${esc(C.hero.gear || '')}</textarea></label></div>${sect('truths', 'Your world’s truths', truthList())}<div class="row">${M('write_your_epilogue', 'quiet', 'End the story: Write Your Epilogue')}</div>`;
 };
 G.ironsworn = {
-  credit: 'Ironsworn was created by Shawn Tomkin (ironswornrpg.com). Moves, assets and oracles are licensed under Creative Commons Attribution 4.0 (creativecommons.org/licenses/by/4.0). Foes, truths and regions are licensed under Creative Commons Attribution-NonCommercial-ShareAlike 4.0 (creativecommons.org/licenses/by-nc-sa/4.0). The data comes from the Datasworn project and is reformatted for this app. This app is free and is not connected to the publisher.',
+  credit: 'The map of the Ironlands was made by the owner of this app. Ironsworn was created by Shawn Tomkin (ironswornrpg.com). Moves, assets and oracles are licensed under Creative Commons Attribution 4.0 (creativecommons.org/licenses/by/4.0). Foes, truths and regions are licensed under Creative Commons Attribution-NonCommercial-ShareAlike 4.0 (creativecommons.org/licenses/by-nc-sa/4.0). The data comes from the Datasworn project and is reformatted for this app. This app is free and is not connected to the publisher.',
   create() { C.iw = fresh(); }, top: () => W().made ? meters() : '', play: nowTab, sheet: heroSheet
 };

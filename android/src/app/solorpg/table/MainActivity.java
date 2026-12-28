@@ -341,6 +341,7 @@ public class MainActivity extends Activity implements Updater.Listener {
         if (p.endsWith(".css")) return "text/css";
         if (p.endsWith(".svg")) return "image/svg+xml";
         if (p.endsWith(".png")) return "image/png";
+        if (p.endsWith(".jpg")) return "image/jpeg";
         if (p.endsWith(".webmanifest")) return "application/manifest+json";
         if (p.endsWith(".txt")) return "text/plain";
         return "application/octet-stream";

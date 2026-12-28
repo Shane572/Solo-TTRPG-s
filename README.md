@@ -10,6 +10,7 @@ It is made for people who are new to the game and write their story in a real no
 - **Moves**: say what you are doing, tap the move, and the app rolls, explains the result in the official wording,
   and takes you through what happens next by the rules. It gives you one line to copy into your notebook.
 - **Character**: stats, health, spirit, supply, momentum, assets, bonds and experience.
+- **Map**: the Ironlands, with a note for every place, where you are now, and places of your own. There is a sketchbook too.
 - **Assets and companions**: each move asks whether your assets help, adds the bonus, and gives you what they earn.
 - **Now**: your vows, journeys and fights with their progress boxes, and a suggestion for what to do next.
 - **Oracle**: yes or no questions, and the tables from the rulebook.
@@ -44,5 +45,6 @@ This is an unofficial, free fan project for non-commercial use. It is not connec
 [Datasworn](https://github.com/rsek/datasworn) and is reformatted for this app.
 
 - Moves, assets and oracles: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- The map of the Ironlands (`app/ironlands.jpg`) was made by the owner of this app.
 - Foes, world truths and regions: [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
 - The PDF reader is [PDF.js](https://mozilla.github.io/pdf.js/) by Mozilla, under the Apache License 2.0.

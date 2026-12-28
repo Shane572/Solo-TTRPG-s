@@ -52,11 +52,11 @@ const DB = {
 // ---------- pop-up sheets ----------
 let sheetBack = null;
 function sheet(title, html, o = {}) {
-  const s = $('#sheet'); s.className = 'open' + (o.wide ? ' wide' : ''); s.dataset.name = o.name || '';
+  const s = $('#sheet'); if (s.dataset.name === 'pet' && C) petKeep(); s.className = 'open' + (o.wide ? ' wide' : ''); s.dataset.name = o.name || '';
   s.innerHTML = `<div class="shade" data-a="closeSheet"></div><section role="dialog" aria-modal="true" aria-label="${esc(title)}"><header><h2>${esc(title)}</h2><button class="x" data-a="closeSheet" aria-label="Close">${icon('x')}</button></header><div class="body">${html}</div></section>`;
   sheetBack = o.onClose || null;
 }
-function closeSheet() { const s = $('#sheet'); if (!s.classList.contains('open')) return false; s.className = ''; s.innerHTML = ''; if (s.dataset.name === 'pet' && C) { save(); draw(); } const f = sheetBack; sheetBack = null; if (f) f(); return true; }
+function closeSheet() { const s = $('#sheet'); if (!s.classList.contains('open')) return false; s.className = ''; s.innerHTML = ''; if (s.dataset.name === 'pet' && C) { petKeep(); save(); draw(); } if (s.dataset.name === 'place' && C) { save(); draw(); } const f = sheetBack; sheetBack = null; if (f) f(); return true; }
 A.closeSheet = () => closeSheet();
 function confirmBox(title, text, yes, fn) { sheet(title, `<p>${text}</p><div class="row end"><button data-a="closeSheet">Cancel</button><button class="main" data-a="yes">${esc(yes)}</button></div>`); A.yes = () => { closeSheet(); fn(); }; }
 let toastT; function toast(t) { const e = $('#toast'); e.textContent = t; e.className = 'on'; clearTimeout(toastT); toastT = setTimeout(() => e.className = '', 3200); }
@@ -157,6 +157,7 @@ const fname = s => (s || 'story').replace(/[^\w -]+/g, '').trim().replace(/\s+/g
 A.exportMd = () => {
   const L = [`# ${C.hero.name || C.name}`, C.hero.look ? `*${C.hero.look}*` : '', ''];
   for (const e of C.log) L.push(e.k === 'scene' ? `\n## ${e.h}\n${e.b || ''}` : e.k === 'note' ? `\n${e.b}\n` : `> **${e.h}**${e.tl || e.tier != null ? ` (${e.tl || TIER[e.tier]})` : ''} ${e.b || ''}${e.dice ? ` [${e.dice.map(d => d.v).join(', ')}]` : ''}\n`);
+  const pl = [...PLACES, ...(C.map?.own || [])].filter(p => C.map?.notes?.[p.id]?.trim()); if (pl.length) L.push('\n## Places on the map', ...pl.map(p => `\n**${p.n}**\n${C.map.notes[p.id].trim()}`));
   saveFile(fname(C.hero.name || C.name) + '.md', L.join('\n'), 'text/markdown');
 };
 A.backup = async () => { save(); let sk = null; try { sk = await DB.get('sketch', C.id); } catch { /* no sketches */ }

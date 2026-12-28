@@ -47,6 +47,8 @@ step, inside a small Java WebView wrapper in `android/`.
   `fit()` opens games from every earlier version (ids `book` and `ironsworn`). Games with other old ids are left in storage but not shown
 - `app/oracle.js`: yes or no answers and the oracle tables
 - `app/learn.js`: the lessons, the practice roll and the Moves screen
+- `app/map.js`: the map of the Ironlands (`app/ironlands.jpg`, drawn by the owner), where its places are (`PLACES`), and moving and zooming it.
+  Notes, own places and "we are here" belong to the character, in `C.map`. The id of a place must never change: notes hang on it
 - `app/art.js`: the cover for a game that has no PDF
 - `android/build.ps1`: builds the APK without Gradle, on Windows or Linux
 - `tools/test-rules.js`: plays every move with fixed dice and checks the numbers
