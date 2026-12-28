@@ -39,8 +39,8 @@ A.home = () => { save(); closeSheet(); home(); };
 // ---------- the table ----------
 function enter() {
   document.body.dataset.game = C.game; ui.tab = 'play'; ui.q = ''; ui.filter = 'all'; ui.stick = true; ui.shown = 120; ui.full = false; SK.doc = null; Sheets.id = null;
-  $('#app').innerHTML = `<div class="play"><header class="top"><button data-a="home" class="sq" aria-label="Back to your characters">${icon('back')}</button><div class="who"><b id="ttl"></b><small id="sub"></small></div><div id="meters"></div><button data-a="undo" class="sq" aria-label="Undo">${icon('undo')}</button><button data-a="menu" class="sq" aria-label="Menu">${icon('menu')}</button></header>
-  <section class="story" aria-label="What happened"><div class="tools"><input id="find" type="search" placeholder="Search what happened" aria-label="Search what happened">${S.write ? `<button data-a="filter" id="fil">Hide rolls</button><button data-a="scene">${icon('plus')} Scene</button>` : `<button data-a="jot">${icon('pen')} Add a note</button>`}</div><div id="log"></div>${S.write ? `<div class="pen"><textarea id="pen" rows="2" placeholder="Write what happens…" aria-label="Write what happens"></textarea><div class="row"><button data-a="spur" class="quiet">I’m stuck</button><button class="main" data-a="note">${icon('pen')} Add to journal</button></div></div>` : ''}</section>
+  $('#app').innerHTML = `<div class="play ${S.tuck ? 'tuck' : ''}"><header class="top"><button data-a="home" class="sq" aria-label="Back to your characters">${icon('back')}</button><div class="who"><b id="ttl"></b><small id="sub"></small></div><div id="meters"></div><button data-a="undo" class="sq" aria-label="Undo">${icon('undo')}</button><button data-a="menu" class="sq" aria-label="Menu">${icon('menu')}</button></header>
+  <section class="story" aria-label="What happened"><button class="rail" data-a="tuck" aria-label="Show what happened">${icon('fwd')}<span>What happened</span></button><div class="tools"><button data-a="tuck" class="sq wide-only" aria-label="Tuck this away to the side">${icon('side')}</button><input id="find" type="search" placeholder="Search what happened" aria-label="Search what happened">${S.write ? `<button data-a="filter" id="fil">Hide rolls</button><button data-a="scene">${icon('plus')} Scene</button>` : `<button data-a="jot">${icon('pen')} Add a note</button>`}</div><div id="log"></div>${S.write ? `<div class="pen"><textarea id="pen" rows="2" placeholder="Write what happens…" aria-label="Write what happens"></textarea><div class="row"><button data-a="spur" class="quiet">I’m stuck</button><button class="main" data-a="note">${icon('pen')} Add to journal</button></div></div>` : ''}</section>
   <section class="panel" id="panel" aria-live="off"></section>
   <nav class="tabs" aria-label="Sections">${TABS.map(([k, n]) => `<button data-a="tab" data-t="${k}">${n}</button>`).join('')}</nav><button class="fab" data-a="tray" aria-label="Dice">${icon('dice')}</button><button class="main hush" data-a="shOk">${icon('check')} Close keyboard</button></div>`;
   $('.hush').onmousedown = e => e.preventDefault();
@@ -79,6 +79,8 @@ const Bars = {
 };
 A.bars = () => Bars.set(false);
 const slimBar = '<div class="slimbar"><div id="slim"></div></div>';
+// Tucks the record away to a slim strip at the side, and remembers it. The resize lets PDFs and the map fit the new width.
+A.tuck = () => { S.tuck = !S.tuck; saveSettings(); document.activeElement?.blur(); $('.play').classList.toggle('tuck', S.tuck); if (!S.tuck) draw(); dispatchEvent(new Event('resize')); $(S.tuck ? '.rail' : '.tools .sq').focus(); };
 function setTab(t) { ui.tab = t; const p = $('.play'); if (!p) return; drawPanel(true); }
 function drawPanel(fresh) {
   const p = $('#panel'), g = G[C.game], y = p.scrollTop; $('.play').dataset.tab = ui.tab;

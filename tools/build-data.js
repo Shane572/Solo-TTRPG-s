@@ -15,9 +15,11 @@ for (const g in j.moves) for (const [k, m] of Object.entries(j.moves[g].contents
   out.moves.push({ id: k, g: j.moves[g].name, n: m.name, type: m.roll_type, trig: m.trigger.text, text: fix(m.text),
     opts: (m.trigger.conditions || []).map(c => ({ t: c.text, m: c.method, u: (c.roll_options || []).map(o => o.stat || o.condition_meter || o.using) })),
     out: m.outcomes ? [m.outcomes.miss.text, m.outcomes.weak_hit.text, m.outcomes.strong_hit.text] : null });
+// Some abilities, and every ritual, are a roll of their own with their own results.
+const own = b => { const m = Object.values(b.moves || {}).find(m => m.outcomes); return m ? { mv: { n: m.name, trig: m.trigger.text, u: [...new Set(m.trigger.conditions.flatMap(c => c.roll_options.map(o => o.stat)))], out: [m.outcomes.miss.text, m.outcomes.weak_hit.text, m.outcomes.strong_hit.text] } } : {}; };
 for (const g in j.assets) for (const [k, a] of Object.entries(j.assets[g].contents)) {
   const h = a.controls && a.controls.health;
-  out.assets.push({ id: k, c: a.category, n: a.name, req: a.requirement, ab: a.abilities.map(b => ({ n: b.name, t: b.text, on: !!b.enabled })), hp: h ? h.max : 0,
+  out.assets.push({ id: k, c: a.category, n: a.name, req: a.requirement, ab: a.abilities.map(b => ({ n: b.name, t: b.text, on: !!b.enabled, ...own(b) })), hp: h ? h.max : 0,
     f: [...Object.values(a.options || {}), ...a.abilities.flatMap(b => Object.values(b.options || {}))].map(o => o.label),
     ct: [...Object.entries(a.controls || {}), ...a.abilities.flatMap(b => Object.entries(b.controls || {}))].filter(([n]) => n !== 'health').map(([, c]) => ({ l: c.label, max: c.max || 0 })) });
 }

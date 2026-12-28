@@ -10,6 +10,7 @@ It is made for people who are new to the game and write their story in a real no
 - **Moves**: say what you are doing, tap the move, and the app rolls, explains the result in the official wording,
   and takes you through what happens next by the rules. It gives you one line to copy into your notebook.
 - **Character**: stats, health, spirit, supply, momentum, assets, bonds and experience.
+- **Assets and companions**: each move asks whether your assets help, adds the bonus, and gives you what they earn.
 - **Now**: your vows, journeys and fights with their progress boxes, and a suggestion for what to do next.
 - **Oracle**: yes or no questions, and the tables from the rulebook.
 - **Your own PDFs**: read your rulebook beside your game, and fill in character sheet PDFs on the screen.

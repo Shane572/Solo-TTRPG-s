@@ -19,7 +19,8 @@ step, inside a small Java WebView wrapper in `android/`.
 - The app is for **Ironsworn only**, at the owner's request. Do not add or suggest other games, and leave out the Delve expansion.
 - The owner is new to the game, is learning to play by all the rules, and writes the story in a real notebook. Keep it simple.
   Writing in the app is optional (`S.write`, off by default). They also use their own PDFs, and like the layout as it is.
-- Rules must match the official text in `app/data.js`. Never invent any. After changing `app/moves.js`, run `node tools/test-rules.js`.
+- Rules must match the official text in `app/data.js`. Never invent any. After changing `app/moves.js`, `app/game.js` or
+  `app/assets.js`, run `node tools/test-rules.js` and `node tools/test-assets.js`.
 - Moves, assets and oracles are CC BY 4.0. Foes, truths and regions are CC BY-NC-SA 4.0. Keep the credits in the app and the
   README. Never add payments or ads.
 - The repo is public: no personal details, and no rulebook PDFs.
@@ -39,6 +40,9 @@ step, inside a small Java WebView wrapper in `android/`.
 - `app/data.js`: the official text, as `IW`. Made by `node tools/build-data.js` from `vendor-data/classic.json`. Do not edit it by hand
 - `app/moves.js`: the rules. `RES` lists what each result lets you do, `PLUS` the built-in bonuses. The move being made is kept in
   `C.iw.turn`, and moves the rules say come next in `C.iw.due`, so nothing is lost if the app closes
+- `app/assets.js`: what every asset does in play. `AID` has one short line per effect (the top of the file explains how to read them): it becomes
+  a tick box before the roll and rewards after it. Also companions, asset rolls such as rituals (`asset/<id>/<ability>`), and what is
+  in effect right now (`a.st`)
 - `app/game.js`: making a character, the Now screen, the character sheet, vows, journeys, fights, foes and assets.
   `fit()` opens games from every earlier version (ids `book` and `ironsworn`). Games with other old ids are left in storage but not shown
 - `app/oracle.js`: yes or no answers and the oracle tables
@@ -46,6 +50,7 @@ step, inside a small Java WebView wrapper in `android/`.
 - `app/art.js`: the cover for a game that has no PDF
 - `android/build.ps1`: builds the APK without Gradle, on Windows or Linux
 - `tools/test-rules.js`: plays every move with fixed dice and checks the numbers
+- `tools/test-assets.js`: compares every asset with its card, then plays every line at every result
 - `tools/monkey.js`: random-tap stress test, pasted into the browser console
 
 ## Try it
