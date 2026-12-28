@@ -40,7 +40,8 @@ function enter() {
   $('#app').innerHTML = `<div class="play"><header class="top"><button data-a="home" class="sq" aria-label="Back to the shelf">${icon('back')}</button><div class="who"><b id="ttl"></b><small id="sub"></small></div><div id="meters"></div><button data-a="undo" class="sq" aria-label="Undo">${icon('undo')}</button><button data-a="menu" class="sq" aria-label="Menu">${icon('menu')}</button></header>
   <section class="story" aria-label="Story"><div class="tools"><input id="find" type="search" placeholder="Search the journal" aria-label="Search the journal"><button data-a="filter" id="fil">Hide rolls</button><button data-a="scene">${icon('plus')} Scene</button></div><div id="log"></div><div class="pen"><textarea id="pen" rows="2" placeholder="Write what happens…" aria-label="Write what happens"></textarea><div class="row"><button data-a="spur" class="quiet">I’m stuck</button><button class="main" data-a="note">${icon('pen')} Add to journal</button></div></div></section>
   <section class="panel" id="panel" aria-live="off"></section>
-  <nav class="tabs" aria-label="Sections">${TABS.map(([k, n]) => `<button data-a="tab" data-t="${k}">${n}</button>`).join('')}</nav><button class="fab" data-a="tray" aria-label="Dice">${icon('dice')}</button></div>`;
+  <nav class="tabs" aria-label="Sections">${TABS.map(([k, n]) => `<button data-a="tab" data-t="${k}">${n}</button>`).join('')}</nav><button class="fab" data-a="tray" aria-label="Dice">${icon('dice')}</button><button class="main hush" data-a="shOk">${icon('check')} Close keyboard</button></div>`;
+  $('.hush').onmousedown = e => e.preventDefault();
   $('#pen').value = C.draft || ''; draw(); $('#panel').scrollTop = 0; $('#panel').addEventListener('scroll', Bars.scroll, { passive: true });
 }
 function draw() {
@@ -208,7 +209,13 @@ document.addEventListener('change', e => { const t = e.target; if (t.dataset.c &
 document.addEventListener('submit', e => { const f = e.target.dataset.f; if (!f) return; e.preventDefault(); if (f === 'pfind') { const q = $('#pq').value.trim(); if (q && Books.doc) findInBook(q); return; } const i = $('#new-' + f), v = i.value.trim(); if (!v) return; C[f].push({ id: uid(), n: v, note: '' }); save(); draw(); $('#new-' + f).focus(); });
 document.addEventListener('toggle', e => { const d = e.target; if (d.dataset?.k) { ui.open.delete(d.dataset.k); ui.open.delete('!' + d.dataset.k); ui.open.add((d.open ? '' : '!') + d.dataset.k); } }, true);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target.id === 'pen') A.note(); });
-let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (!C) return; if ($('#cv') && SK.doc) SK.size(); if ($('#pdf') && Books.doc) Books.page(Books.cur().page); const b = $('#shbox'); if (b && Math.abs(b.clientWidth - Sheets.w) > 2) Sheets.page(); else if (b) Sheets.reveal(); }, 250); });
+// While something on a sheet is being typed in, a button to close the keyboard stands where the dice are.
+for (const n of ['focusin', 'focusout']) addEventListener(n, () => setTimeout(() => $('.play')?.classList.toggle('typing', Sheets.typing())));
+// Closing the keyboard with its own key or the back button finishes the writing too.
+const kb = { w: 0, tall: 0, h: 0 };
+function kbCheck() { const w = innerWidth, h = innerHeight; if (w !== kb.w) Object.assign(kb, { w, tall: h, h }); kb.tall = Math.max(kb.tall, h); const shut = kb.h < kb.tall - 120 && h > kb.tall - 40; kb.h = h; if (shut && Sheets.typing()) A.shOk(); }
+kbCheck();
+let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { kbCheck(); if (!C) return; if ($('#cv') && SK.doc) SK.size(); if ($('#pdf') && Books.doc) Books.page(Books.cur().page); const b = $('#shbox'); if (b && Math.abs(b.clientWidth - Sheets.w) > 2) Sheets.page(); else if (b) Sheets.reveal(); }, 250); });
 // The Android back button: close what is open, then step back towards the shelf.
 window.onBack = () => { if ($('#owndice').classList.contains('open')) return true; if (closeSheet()) return true; if (C && $('.play.full')) { A.full(); return true; } if (C && ui.tab !== 'play') { setTab('play'); return true; } if (C) { A.home(); return true; } return false; };
 document.documentElement.classList.toggle('big', S.big);

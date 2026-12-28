@@ -110,6 +110,7 @@ table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:7px 10px
 .panel{--pad:18px}.banner{position:sticky;top:-16px;z-index:3;display:grid;gap:10px;margin:-16px calc(var(--pad)*-1) 0;padding:12px var(--pad);background:var(--bg);transition:transform .2s,visibility .2s}
 .slimbar{position:sticky;top:-16px;z-index:4;height:0;margin:-16px calc(var(--pad)*-1) -14px}#slim{display:flex;align-items:center;gap:8px;height:48px;padding:2px var(--pad);background:var(--panel);border-bottom:1px solid var(--line);transform:translateY(-110%);visibility:hidden;transition:transform .2s,visibility .2s}
 #slim b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}#slim button{min-height:44px}#slim .sq{border:0;background:none}#slim .main{margin-left:auto}
+.hush{display:none;position:fixed;right:18px;bottom:calc(68px + env(safe-area-inset-bottom));z-index:6;min-height:52px;box-shadow:0 4px 14px #0007}.typing .hush{display:flex;align-items:center;gap:8px}.typing .fab{display:none}#shbox{isolation:isolate}
 .play{overflow:hidden}.top{transition:margin-top .2s}.play.slim .top{margin-top:calc(var(--top)*-1)}.play.slim .banner{transform:translateY(-110%);visibility:hidden}.play.slim #slim{transform:none;visibility:visible}
 @media(max-width:520px){.panel{--pad:12px}}
 

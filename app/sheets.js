@@ -38,7 +38,7 @@ const Sheets = {
     await new L.AnnotationLayer({ div: layer, page: p, viewport: v.clone({ dontFlip: true }) }).render({ annotations: forms, linkService: {}, annotationStorage: doc.annotationStorage, renderForms: true, fieldObjects: Sheets.fields });
     if (run !== Sheets.run || !$('#shbox')) return;
     const left = box.scrollLeft, sameWidth = Sheets.w === w; Sheets.scale = sc; Sheets.w = w; Sheets.size = base;
-    layer.oninput = layer.onchange = Sheets.keep; el.onclick = Sheets.tap;
+    layer.oninput = layer.onchange = Sheets.keep; el.addEventListener('pointerdown', () => { Sheets.was = Sheets.typing(); }, true); el.onclick = Sheets.tap;
     box.replaceChildren(el); if (sameWidth) box.scrollLeft = left;
     Sheets.marks(); Sheets.bar(); $('#shmsg').textContent = Sheets.hasFields ? '' : 'This PDF has no boxes to fill in, so write straight on it: tap where the words should go.';
   },
@@ -81,8 +81,13 @@ const Sheets = {
   },
   // Writing left empty is taken away again.
   tidy() { const s = Sheets.cur(); if (!s) return; const gone = s.m.filter(m => m.k === 'text' && !m.v.trim()); if (!gone.length) return; s.m = s.m.filter(m => !gone.includes(m)); for (const m of gone) { $(`.mk[data-id="${m.id}"]`)?.remove(); if (Sheets.sel === m.id) { Sheets.sel = null; Sheets.bar(); } } saveSoon(); },
+  // True while a box or some writing on the sheet has the keyboard.
+  typing() { const e = document.activeElement; return !!e?.closest('#shbox') && (e.isContentEditable || e.matches('textarea,input:not([type=checkbox]):not([type=radio])')); },
   tap(e) {
-    const s = Sheets.cur(); if (!s || e.target.closest('.mk') || Date.now() - Sheets.last < 80) return; const pg = $('.shpg'), r = pg.getBoundingClientRect(), k = Sheets.scale;
+    const s = Sheets.cur(); if (!s || e.target.closest('.mk') || Date.now() - Sheets.last < 80) return;
+    // A tap away from what you were typing only finishes it. It must not start more writing, or the keyboard never closes.
+    if (Sheets.was && !e.target.matches('input,select,textarea')) { Sheets.was = false; return A.shOk(); }
+    const pg = $('.shpg'), r = pg.getBoundingClientRect(), k = Sheets.scale;
     if (Sheets.tool === 'fill') {
       if (Sheets.sel) A.shOk(); if (e.target.matches('input,select,textarea')) return;
       // Tick boxes on a printed sheet are tiny, so a tap close by counts.
