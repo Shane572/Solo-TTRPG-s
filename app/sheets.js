@@ -129,7 +129,7 @@ A.shTool = d => { Sheets.tool = d.t; Sheets.bar(); };
 A.shOk = () => { document.activeElement?.blur(); Sheets.sel = null; Sheets.marks(); Sheets.bar(); };
 A.shSize = d => { const s = Sheets.cur(), m = s.m.find(x => x.id === Sheets.sel); if (!m) return; m.s = s.s = clamp(m.s + +d.n, 5, 60); saveSoon(); const e = $(`.mk[data-id="${m.id}"]`); if (e) e.style.fontSize = m.s * Sheets.scale + 'px'; };
 A.shDel = () => { const s = Sheets.cur(); s.m = s.m.filter(x => x.id !== Sheets.sel); Sheets.sel = null; save(); Sheets.marks(); Sheets.bar(); };
-A.shMore = () => { const s = Sheets.cur(); sheet(s.n, `<label>Name<div class="with"><input id="shn" value="${esc(s.n)}">${btn('Save name', 'shName')}</div></label><div class="opts long">${[['shSave', 'Save a filled copy', 'A normal PDF in Downloads that you can print or share'], ['shClear', 'Clear the sheet', 'Rub out everything and start again'], ['shOut', 'Take this sheet out of the story', 'The blank PDF stays in My PDFs']].map(x => `<button data-a="${x[0]}"><b>${x[1]}</b><span>${x[2]}</span></button>`).join('')}</div>`); };
+A.shMore = () => { const s = Sheets.cur(); sheet(s.n, `<label>Name<div class="with"><input id="shn" value="${esc(s.n)}">${btn('Save name', 'shName')}</div></label><div class="opts long">${[['shSave', 'Save a filled copy', 'A normal PDF in Downloads that you can print or share'], ['shClear', 'Clear the sheet', 'Rub out everything and start again'], ['shOut', 'Take this sheet out of the game', 'The blank PDF stays in the app']].map(x => `<button data-a="${x[0]}"><b>${x[1]}</b><span>${x[2]}</span></button>`).join('')}</div>`); };
 A.shName = () => { const s = Sheets.cur(); s.n = $('#shn').value.trim() || s.n; closeSheet(); save(); setTab('sheet'); };
 A.shSave = async () => { closeSheet(); const s = Sheets.cur(); toast('Making the PDF…'); let out; try { out = await Sheets.pdf(s); } catch (e) { console.error(e); return toast('That sheet could not be made into a PDF.'); } saveFile(fname([C.hero.name, s.n].filter(Boolean).join(' ')) + '.pdf', out, 'application/pdf'); };
 A.shClear = () => confirmBox('Clear the sheet?', 'Everything you filled in on it goes. Undo brings it back.', 'Clear it', () => { const s = Sheets.cur(); s.v = {}; s.m = []; Sheets.sel = null; save(); return Sheets.page(); });
@@ -139,36 +139,36 @@ A.full = () => { ui.full = !ui.full; setTab(ui.tab); };
 
 // ---------- adding PDFs ----------
 const KIND = { book: ['A game or rulebook', 'The PDF that explains how to play. Read it beside your story.'], sheet: ['A character sheet', 'Fill it in on the screen. It saves as you go.'] };
-A.add = () => sheet('What are you adding?', `<div class="opts long">${Object.entries(KIND).map(([k, t]) => `<button data-a="pickPdf" data-kind="${k}"><b>${t[0]}</b><span>${t[1]}</span></button>`).join('')}<button data-a="restore"><b>A story you backed up</b><span>A file that ends in backup.json, made by this app</span></button></div><p class="hint">You can also open your Files app, hold a PDF, tap <b>Share</b> and choose <b>Solo RPG table</b>.</p>`);
+A.add = () => sheet('What are you adding?', `<div class="opts long">${Object.entries(KIND).map(([k, t]) => `<button data-a="pickPdf" data-kind="${k}"><b>${t[0]}</b><span>${t[1]}</span></button>`).join('')}<button data-a="restore"><b>A game you backed up</b><span>A file that ends in backup.json, made by this app</span></button><button data-a="newGame" data-g="book"><b>A game without a PDF</b><span>For a paper book, or just notes and dice</span></button></div><p class="hint">You can also open your Files app, hold a PDF, tap <b>Share</b> and choose <b>Solo RPG table</b>.</p>`);
 function pickPdf(kind) { const i = $('#file'); i.accept = 'application/pdf,.pdf'; i.value = ''; i.onchange = async () => { const f = i.files[0]; if (!f) return; closeSheet(); toast('Adding the PDF…'); return addPdf(f.name, await f.arrayBuffer().catch(() => null), kind); }; i.click(); }
 A.pickPdf = d => pickPdf(d.kind); A.addBook = () => pickPdf('book');
 const isPdf = buf => new TextDecoder('latin1').decode(buf.slice(0, 1024)).includes('%PDF');
 async function addPdf(name, buf, kind) {
   if (!buf) return toast('That file could not be read.'); if (!isPdf(buf)) return toast('That file is not a PDF.');
-  let looks = 'book';
-  if (buf.byteLength < 60e6) try { const doc = await openPdf(await Books.lib(), buf); if (doc.numPages <= 4 || (doc.numPages <= 12 && await doc.getFieldObjects())) looks = 'sheet'; doc.destroy(); } catch (e) { console.warn(e); return toast(e.name === 'PasswordException' ? 'That PDF is locked with a password. Save a copy without one, then add that.' : 'That PDF looks damaged and could not be opened.'); }
+  let looks = 'book', id = '';
+  if (buf.byteLength < 60e6) try { const doc = await openPdf(await Books.lib(), buf); if (doc.numPages <= 4 || (doc.numPages <= 12 && await doc.getFieldObjects())) looks = 'sheet'; id = uid(); await coverOf(id, doc).catch(() => {}); doc.destroy(); } catch (e) { console.warn(e); return toast(e.name === 'PasswordException' ? 'That PDF is locked with a password. Save a copy without one, then add that.' : 'That PDF looks damaged and could not be opened.'); }
   const n = name.replace(/\.pdf$/i, ''); let b = Books.list.find(x => x.n === n && x.size === buf.byteLength);
-  if (!b) { b = { id: uid(), n, size: buf.byteLength, page: 1, marks: [] }; try { await DB.put('books', b.id, buf); } catch { return toast('That PDF could not be saved. The device may be out of space.'); } Books.list.push(b); }
+  if (!b) { b = { id: id || uid(), n, size: buf.byteLength, page: 1, marks: [] }; try { await DB.put('books', b.id, buf); } catch { return toast('That PDF could not be saved. The device may be out of space.'); } Books.list.push(b); } else if (id) DB.del('books', id + ':cover').catch(() => {});
   b.kind = kind || looks; Books.keep(); if (kind) return placePdf(b.id, kind);
   sheet('What is this PDF?', `<p><b>${esc(n)}</b></p><div class="opts long">${[looks, looks === 'book' ? 'sheet' : 'book'].map((k, i) => `<button data-a="pdfTo" data-b="${b.id}" data-kind="${k}"><b>${KIND[k][0]}</b><span>${i ? KIND[k][1] : 'It looks like this one. ' + KIND[k][1]}</span></button>`).join('')}</div>`);
 }
 A.pdfTo = d => { const b = Books.list.find(x => x.id === d.b); b.kind = d.kind; Books.keep(); closeSheet(); placePdf(d.b, d.kind); };
-function placePdf(id) {
-  if (C) return usePdf(id); const b = Books.list.find(x => x.id === id), l = index.filter(x => G[x.game]); if (!l.length) return A.bookFor({ b: id });
-  sheet('Which story is it for?', `<p><b>${esc(b.n)}</b> is in the app and ready to use.</p><div class="toc">${btn(`<span><b>A new story</b></span>`, 'bookFor', { b: id })}${l.map(x => btn(`<span>${esc(x.hero || x.name || G[x.game].name)}</span><i>${esc(x.name || G[x.game].name)}</i>`, 'bookFor', { id: x.id, b: id })).join('')}</div>`);
+// A rulebook that has just arrived is a new game. A sheet may belong to a game you already have.
+function placePdf(id, kind) {
+  if (C) return usePdf(id); if (kind === 'book') return A.bookFor({ b: id }); const b = Books.list.find(x => x.id === id), l = index.filter(x => G[x.game]); if (!l.length) return A.bookFor({ b: id });
+  sheet('Which game is it for?', `<p><b>${esc(b.n)}</b> is in the app and ready to use.</p><div class="toc">${btn(`<span><b>A new game</b></span>`, 'bookFor', { b: id })}${l.map(x => btn(`<span>${esc(x.hero || x.name || G[x.game].name)}</span><i>${esc(x.name || G[x.game].name)}</i>`, 'bookFor', { id: x.id, b: id })).join('')}</div>`);
 }
 function usePdf(id) {
   const b = Books.list.find(x => x.id === id), book = b.kind !== 'sheet'; if (book) C.book = id; else Sheets.add(id);
   if (C.game === 'book' && !C.bk.made) { if (book && !C.name) C.name = b.n; save(); return setTab('play'); }
-  save(); setTab(book ? 'book' : 'sheet'); toast(book ? 'Book added.' : 'Sheet added.');
+  save(); setTab(book ? 'book' : 'sheet'); toast(book ? 'Rulebook added.' : 'Sheet added.');
 }
 A.bookFor = d => { closeSheet(); if (d.id) A.open({ id: d.id }); else A.newGame({ g: 'book' }); if (C) usePdf(d.b); };
 
 // ---------- everything imported, in one place ----------
-A.library = () => { const part = (t, l) => l.length ? `<h3>${t}</h3><div class="toc">${l.map(b => btn(`<span>${esc(b.n)}</span>`, 'libItem', { id: b.id })).join('')}</div>` : ''; sheet('My PDFs', `${part('Games and rulebooks', Books.list.filter(b => b.kind !== 'sheet'))}${part('Character sheets', Books.list.filter(b => b.kind === 'sheet'))}<div class="row end">${btn(icon('plus') + ' Add', 'add', {}, 'main')}</div>`); };
-const usedBy = id => index.filter(x => { const c = LS.get('sr:c:' + x.id); return c && (c.book === id || c.sheets?.some(s => s.b === id)); }).map(x => x.name || x.hero || 'A story');
-A.libItem = d => { const b = Books.list.find(x => x.id === d.id), u = usedBy(b.id); sheet(b.n, `<p class="hint">${u.length ? 'Used in: ' + esc(u.join(', ')) + '.' : 'Not used in a story yet.'}</p><label>Name<div class="with"><input id="ln" value="${esc(b.n)}">${btn('Save name', 'libName', { id: b.id })}</div></label><div class="row end">${btn('Remove', 'libDel', { id: b.id }, 'danger')}${btn('Use in a story', 'libUse', { id: b.id }, 'main')}</div>`); };
+const usedBy = id => index.filter(x => { const c = LS.get('sr:c:' + x.id); return c && (c.book === id || c.sheets?.some(s => s.b === id)); }).map(x => x.name || x.hero || 'My game');
+A.libItem = d => { const b = Books.list.find(x => x.id === d.id), u = usedBy(b.id); sheet(b.n, `<p class="hint">${u.length ? 'Used in: ' + esc(u.join(', ')) + '.' : 'Not used in a game yet.'}</p><label>Name<div class="with"><input id="ln" value="${esc(b.n)}">${btn('Save name', 'libName', { id: b.id })}</div></label><div class="row end">${btn('Remove', 'libDel', { id: b.id }, 'danger')}${btn('Use in a game', 'libUse', { id: b.id }, 'main')}</div>`); };
 A.libUse = d => { closeSheet(); placePdf(d.id); };
-A.libName = d => { const b = Books.list.find(x => x.id === d.id); b.n = $('#ln').value.trim() || b.n; Books.keep(); A.library(); };
+A.libName = d => { const b = Books.list.find(x => x.id === d.id); b.n = $('#ln').value.trim() || b.n; Books.keep(); closeSheet(); home(); };
 A.libDel = d => { const u = usedBy(d.id), sh = Books.list.find(x => x.id === d.id)?.kind === 'sheet'; confirmBox('Remove this PDF?', `It is only removed from this app. Your original file is not touched.${u.length ? ` <b>${esc(u.join(', '))}</b> uses it${sh ? ', and what you filled in there will no longer open' : ''}.` : ''}`, 'Remove it', () => { dropPdf(d.id); home(); }); };
-function dropPdf(id) { DB.del('books', id).catch(() => {}); Books.list = Books.list.filter(b => b.id !== id); Books.keep(); if (Books.id === id) { Books.doc?.destroy(); Books.doc = Books.id = null; } }
+function dropPdf(id) { for (const k of [id, id + ':cover']) DB.del('books', k).catch(() => {}); Books.list = Books.list.filter(b => b.id !== id); Books.keep(); if (Books.id === id) { Books.doc?.destroy(); Books.doc = Books.id = null; } }

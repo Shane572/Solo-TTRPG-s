@@ -15,7 +15,7 @@ const ui = { tab: 'play', open: new Set(), shown: 120, q: '', filter: 'all' };
 // ---------- saving ----------
 const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
-  set(k, v) { try { localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); return true; } catch { toast('This device is out of space for the app. Save a backup from the menu, then delete an old story.'); return false; } },
+  set(k, v) { try { localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); return true; } catch { toast('This device is out of space for the app. Save a backup from the menu, then delete an old game.'); return false; } },
   del(k) { try { localStorage.removeItem(k); } catch { /* nothing to remove */ } }
 };
 const S = Object.assign({ own: false, coach: true, big: false }, LS.get('sr:settings', {}));
@@ -31,7 +31,7 @@ function save() {
   lastJson = JSON.stringify(C);
   if (!LS.set('sr:c:' + C.id, lastJson)) return;
   index = index.filter(x => x.id !== C.id);
-  index.unshift({ id: C.id, game: C.game, name: C.name, hero: C.hero.name, updated: C.updated, sub: G[C.game].sub ? G[C.game].sub(C) : '' });
+  index.unshift({ id: C.id, game: C.game, name: C.name, hero: C.hero.name, updated: C.updated, pdf: C.book || C.sheets?.[0]?.b || '' });
   LS.set('sr:index', index);
 }
 const saveSoon = () => { clearTimeout(saveTimer); saveTimer = setTimeout(save, 500); };
@@ -99,37 +99,20 @@ async function rollFormula(f) {
   return { shown, total, succ, text: succ != null ? `${succ} success${succ === 1 ? '' : 'es'}` : String(total), detail: bits.join('  ') };
 }
 
-// ---------- rule text ----------
-function md(t) {
-  const inl = s => s.replace(/\{\{table:([^}]+)\}\}/g, (_, id) => /collections/.test(id) ? '' : `<button class="mini" data-a="tbl" data-id="${id}">${icon('dice')} Roll on this table</button>`)
-    .replace(/\[([^\]]+)\]\(id:([^)]+)\)/g, (_, l, id) => id.includes('/moves/') && !id.includes('/oracles/') ? `<button class="ref" data-a="move" data-id="${id.split('/').pop()}">${l}</button>` : id.includes('/oracles/') ? `<button class="ref" data-a="tbl" data-id="${id}">${l}</button>` : `<button class="ref" data-a="lore" data-id="${id}">${l}</button>`)
-    .replace(/__(.+?)__/g, '<b>$1</b>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
-  return esc(t).split(/\n\n+/).map(b => {
-    if (/^\s*\* /.test(b)) return `<ul>${b.split('\n').map(l => `<li>${inl(l.replace(/^\s*\* /, ''))}</li>`).join('')}</ul>`;
-    if (/\n-+\|/.test(b)) { const l = b.split('\n').map(x => x.split('|').map(y => y.trim())); return `<table><tr>${l[0].map(x => `<th>${x}</th>`).join('')}</tr>${l.slice(2).map(r => `<tr>${r.map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}</table>`; }
-    return `<p>${inl(b).replace(/\n/g, '<br>')}</p>`;
-  }).join('');
-}
 const plain = t => String(t).replace(/\{\{[^}]+\}\}/g, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/__|\*\*/g, '').trim();
 
 // ---------- tables ----------
-const TBL = id => IW.tables[id] || (G[C?.game]?.tables || {})[id] || (C?.tables || []).find(t => t.id === id);
+const TBL = id => ORACLE[id] || (C?.tables || []).find(t => t.id === id);
 const sizeOf = t => Math.max(...t.r.map(r => r[1]));
-async function rollTable(id, depth = 0) {
+async function rollTable(id) {
   const t = TBL(id); if (!t) return { n: '?', text: '', v: 0, s: 100 };
   const s = sizeOf(t), [v] = await dice([{ s, l: 'd' + s }], t.n), row = t.r.find(r => v >= r[0] && v <= r[1]);
-  let text = row ? row[2] : 'Nothing listed for this number.';
-  if (depth < 4) {
-    for (const m of [...text.matchAll(/\{\{text:([^}]+)\}\}/g)]) text = text.replace(m[0], (await rollTable(m[1], depth + 1)).text);
-    if (row && row[3]) text = id.endsWith('/place') ? (await rollTable(row[3], depth + 1)).text : `${text} For example: ${(await rollTable(row[3], depth + 1)).text}`;
-  }
-  return { n: t.n, text: plain(text), raw: text, v, s };
+  return { n: t.n, text: row ? row[2] : 'Nothing listed for this number.', v, s };
 }
 A.tbl = async d => {
-  if (d.id.includes('/delve_the_depths')) d = { id: d.id };
   const r = await rollTable(d.id), t = TBL(d.id);
   log({ k: 'oracle', h: t.n, b: r.text, dice: [{ s: r.s, v: r.v }] }); save(); draw();
-  sheet(t.n, `${diceRow([{ s: r.s, v: r.v }])}<div class="big">${md(r.raw)}</div><p class="hint">What could that mean in your story right now? Your first idea is usually good enough.</p><div class="row end"><button data-a="tbl" data-id="${esc(d.id)}">Roll again</button><button class="main" data-a="writeUp">Write about it</button></div><details><summary>See the whole table</summary><table class="tt">${t.r.map(x => `<tr class="${r.v >= x[0] && r.v <= x[1] ? 'hit' : ''}"><td>${x[0] === x[1] ? x[0] : x[0] + '–' + x[1]}</td><td>${esc(plain(x[2]) || 'Roll the parts')}</td></tr>`).join('')}</table></details>`);
+  sheet(t.n, `${diceRow([{ s: r.s, v: r.v }])}<div class="big"><p>${esc(r.text)}</p></div><p class="hint">What could that mean in your story right now? Your first idea is usually good enough.</p><div class="row end"><button data-a="tbl" data-id="${esc(d.id)}">Roll again</button><button class="main" data-a="writeUp">Write about it</button></div><details><summary>See the whole table</summary><table class="tt">${t.r.map(x => `<tr class="${r.v >= x[0] && r.v <= x[1] ? 'hit' : ''}"><td>${x[0] === x[1] ? x[0] : x[0] + '–' + x[1]}</td><td>${esc(x[2])}</td></tr>`).join('')}</table></details>`);
 };
 A.writeUp = () => { closeSheet(); setTab('story'); setTimeout(() => $('#pen')?.focus(), 60); };
 
@@ -160,7 +143,7 @@ A.delEntry = d => { C.log = C.log.filter(x => x.id !== d.id); closeSheet(); save
 A.scene = () => {
   sheet('Start a scene', `<p>A scene is one place and one situation, like a scene in a film. Say where you are and what is about to happen.</p><label>Where, or a title<input id="sh" placeholder="The bridge at dusk"></label><label>What is going on? What do you want here?<textarea id="sb" rows="4" placeholder="I need to get across before the light goes."></textarea></label><div class="row"><button data-a="sceneIdea">${icon('dice')} Give me an idea</button></div><p id="sidea" class="hint"></p><div class="row end"><button class="main" data-a="sceneGo">Begin</button></div>`);
 };
-A.sceneIdea = async () => { const g = G[C.game], place = await g.place(), a = await rollTable('classic/oracles/action_and_theme/action'), b = await rollTable('classic/oracles/action_and_theme/theme'); if (!$('#sh')) return; $('#sh').value = place; $('#sidea').textContent = `Two words to spark it: ${a.text} and ${b.text}. What is happening here?`; };
+A.sceneIdea = async () => { const place = await placeIdea(), a = await rollTable('action'), b = await rollTable('theme'); if (!$('#sh')) return; $('#sh').value = place; $('#sidea').textContent = `Two words to spark it: ${a.text} and ${b.text}. What is happening here?`; };
 A.sceneGo = () => { const h = $('#sh').value.trim() || 'A new scene'; log({ k: 'scene', h, b: $('#sb').value.trim() }); C.scene = h; ui.stick = true; closeSheet(); save(); draw(); };
 
 // ---------- files in and out ----------
@@ -172,7 +155,7 @@ async function saveFile(name, text, type = 'text/plain') {
 }
 const fname = s => (s || 'story').replace(/[^\w -]+/g, '').trim().replace(/\s+/g, '-').slice(0, 50) || 'story';
 A.exportMd = () => {
-  const L = [`# ${C.name}`, `*${G[C.game].name}. ${C.hero.name || ''}*`, ''];
+  const L = [`# ${C.name}`, `*${C.hero.name || ''}*`, ''];
   for (const e of C.log) L.push(e.k === 'scene' ? `\n## ${e.h}\n${e.b || ''}` : e.k === 'note' ? `\n${e.b}\n` : `> **${e.h}**${e.tl || e.tier != null ? ` (${e.tl || TIER[e.tier]})` : ''} ${e.b || ''}${e.dice ? ` [${e.dice.map(d => d.v).join(', ')}]` : ''}\n`);
   saveFile(fname(C.name) + '.md', L.join('\n'), 'text/markdown');
 };
@@ -182,11 +165,11 @@ A.backup = async () => { save(); let sk = null; try { sk = await DB.get('sketch'
 A.restore = () => { const i = $('#file'); i.accept = '.json,application/json'; i.value = ''; i.onchange = async () => { if (i.files[0]) closeSheet(), restoreText(await i.files[0].text()); }; i.click(); };
 async function restoreText(text) {
   if (C) save();
-  try { const j = JSON.parse(text); if (j.app !== 'solo-rpg' || !j.campaign || !G[j.campaign.game]) throw 0;
+  try { const j = JSON.parse(text); if (j.app !== 'solo-rpg' || !j.campaign) throw 0; if (!G[j.campaign.game]) return toast('That backup is from a built-in game that is no longer in the app.');
     const c = j.campaign; if (index.some(x => x.id === c.id)) { c.id = uid(); c.name += ' (copy)'; }
     if (j.sketch) await DB.put('sketch', c.id, j.sketch);
     for (const f of j.files || []) if (!Books.list.some(b => b.id === f.id)) { await DB.put('books', f.id, fromB64(f.data)); Books.list.push({ id: f.id, n: f.n, size: f.size, kind: f.kind, page: 1, marks: [] }); Books.keep(); }
-    C = c; lastJson = ''; save(); C = null; home(); toast('Story restored.');
+    C = c; lastJson = ''; save(); C = null; home(); toast('Your game is back.');
   } catch { toast('That file is not a backup from this app.'); }
 }
 

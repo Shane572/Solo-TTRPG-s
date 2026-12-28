@@ -16,9 +16,9 @@ step, inside a small Java WebView wrapper in `android/`.
 
 ## Ground rules
 
-- The owner is new to these games and wants **real published games**, not invented ones. Only build in games whose
-  licence allows it, and credit them in the app and the README. Anything else goes through "Your own rulebook".
-- Some Ironsworn content is non-commercial. Never add payments or ads.
+- The owner is new to these games and plays from **their own PDFs**. The app has **no built-in games**: they had them
+  removed on purpose, so do not add any back. Keep it simple.
+- The idea tables in `app/oracle.js` are CC BY 4.0. Keep their credit in the app and the README. Never add payments or ads.
 - The repo is public: no personal details, and no rulebook PDFs.
 - The owner's tablet runs Android 12, and Android's own file picker has been missing or broken on it. Saving goes straight to
   Downloads through MediaStore; they use File Manager +. PDFs and backups can arrive by Share or Open with (`receive` in `MainActivity.java`).
@@ -29,11 +29,13 @@ step, inside a small Java WebView wrapper in `android/`.
 ## Map
 
 - `app/core.js`: saving, undo, dice (every roll goes through `dice()`), tables, journal, backup, shared UI helpers
-- `app/app.js`: shelf, updates banner, play screen, dice tray, sketchbook, PDF reader, wiring (`data-a="x"` calls `A.x`)
+- `app/app.js`: first screen with covers, updates banner, play screen, dice tray, sketchbook, PDF reader, wiring (`data-a="x"` calls `A.x`)
 - `app/sheets.js`: adding PDFs, My PDFs, and filling in character sheet PDFs. PDFs live once in IndexedDB (`Books.list`,
   `kind: 'sheet'` for sheets); what is written on one belongs to the story, in `C.sheets`
-- `app/games/*.js`: one file for each game, registered in `G`
-- `app/data-ironsworn.js`: generated from `vendor-data/` by `node tools/build-data.js`. Do not edit it by hand.
+- `app/oracle.js`: yes or no answers, idea tables and names
+- `app/game.js`: setting up a game, the Now screen and simple sheets. Every game has the id `book`. Games saved by versions
+  1 to 5 with other ids are left in storage but not shown
+- `app/art.js`: the cover for a game that has no PDF
 - `android/build.ps1`: builds the APK without Gradle, on Windows or Linux
 - `tools/monkey.js`: random-tap stress test, pasted into the browser console
 
