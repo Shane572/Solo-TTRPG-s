@@ -174,7 +174,7 @@ async function restoreText(text) {
 }
 
 // ---------- small building blocks ----------
-const ICONS = { x: 'M5 5l14 14M19 5L5 19', more: 'M5 12h.01M12 12h.01M19 12h.01', dice: 'M12 2l9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10', back: 'M15 5l-7 7 7 7', undo: 'M8 5L4 9l4 4M4 9h10a6 6 0 010 12h-3', menu: 'M4 7h16M4 12h16M4 17h16', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', pen: 'M4 20l4-1L20 7l-3-3L5 16z', prev: 'M15 5l-7 7 7 7', next: 'M9 5l7 7-7 7', check: 'M5 13l4 4L19 7' };
+const ICONS = { x: 'M5 5l14 14M19 5L5 19', more: 'M5 12h.01M12 12h.01M19 12h.01', dice: 'M12 2l9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10', back: 'M15 5l-7 7 7 7', undo: 'M8 5L4 9l4 4M4 9h10a6 6 0 010 12h-3', menu: 'M4 7h16M4 12h16M4 17h16', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', pen: 'M4 20l4-1L20 7l-3-3L5 16z', down: 'M5 9l7 7 7-7', prev: 'M15 5l-7 7 7 7', next: 'M9 5l7 7-7 7', check: 'M5 13l4 4L19 7' };
 const icon = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
 const step = (label, val, a, attrs = '', sub = '') => `<div class="step"><span>${label}${sub ? `<small>${sub}</small>` : ''}</span><button data-a="${a}" data-n="-1" ${attrs} aria-label="${esc(plain(label))} down">${icon('minus')}</button><b>${val}</b><button data-a="${a}" data-n="1" ${attrs} aria-label="${esc(plain(label))} up">${icon('plus')}</button></div>`;
 const sect = (key, title, html, open = false) => `<details class="sect" data-k="${key}" ${ui.open.has(key) || (open && !ui.open.has('!' + key)) ? 'open' : ''}><summary>${title}</summary><div>${html}</div></details>`;

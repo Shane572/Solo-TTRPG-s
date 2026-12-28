@@ -48,7 +48,7 @@ const Sheets = {
     const n = Sheets.doc.numPages, m = s.m.find(x => x.id === Sheets.sel);
     h.innerHTML = `<div class="row">${n > 1 ? `${btn(icon('prev'), 'shPg', { n: -1 }, 'sq')}<span>${s.page} of ${n}</span>${btn(icon('next'), 'shPg', { n: 1 }, 'sq')}` : ''}${btn(icon('minus'), 'shZoom', { n: -.25 }, 'sq')}${btn(icon('plus'), 'shZoom', { n: .25 }, 'sq')}${fullBtn()}${btn('More', 'shMore')}</div>
     <div class="row">${m ? `<span>${m.k === 'text' ? 'This writing' : 'This tick'}</span>${btn('Smaller', 'shSize', { n: -1 })}${btn('Bigger', 'shSize', { n: 1 })}${btn('Delete', 'shDel', {}, 'danger')}${btn('Done', 'shOk', {}, 'main')}` : [Sheets.hasFields && ['fill', 'Fill in the boxes'], ['text', 'Write anywhere'], ['tick', 'Tick anywhere']].filter(Boolean).map(t => btn(t[1], 'shTool', { t: t[0] }, Sheets.tool === t[0] ? 'on' : '')).join('')}</div>`;
-    const pg = $('.shpg'); if (pg) pg.dataset.tool = Sheets.tool;
+    const pg = $('.shpg'); if (pg) pg.dataset.tool = Sheets.tool; Bars.draw();
   },
   // ---------- writing that is not in a form box ----------
   marks() {
@@ -94,7 +94,7 @@ const Sheets = {
     document.activeElement?.blur(); s.m.push(Object.assign(m, { x, y: y - z * .67, v: '' })); Sheets.pick(m.id);
   },
   // The on-screen keyboard has just covered part of the page: keep what is being typed in sight.
-  reveal() { const e = document.activeElement; if (e?.closest('#shbox') && e.offsetHeight < $('#panel').clientHeight) e.scrollIntoView({ block: 'center' }); },
+  reveal() { const e = document.activeElement; if (e?.closest('#shbox') && e.offsetHeight < $('#panel').clientHeight) { if (innerHeight < 560) Bars.set(true); e.scrollIntoView({ block: 'center' }); } },
   // ---------- a filled copy as a normal PDF ----------
   async pdf(s) {
     await Sheets.load(s); Sheets.sync(s); const st = Sheets.doc.annotationStorage, keys = []; if (!Object.keys(s.v).length && !s.m.length) return Sheets.doc.getData();
@@ -119,11 +119,11 @@ function sheetTab() {
   const g = G[C.game], s = Sheets.cur(), l = Sheets.all(), setup = C.game === 'book' && !C.bk.made, own = C.game !== 'book' || C.bk.fields.length > 0;
   if (setup) return g.sheet();
   const strip = `<div class="row shelf">${l.length && own ? btn('App sheet', 'shOpen', { id: '' }, s ? '' : 'on') : ''}${l.map(x => btn(esc(x.n), 'shOpen', { id: x.id }, x === s ? 'on' : '')).join('')}${btn(icon('plus') + ' Add a sheet PDF', 'shAdd')}</div>`;
-  if (s) return `${strip}<div id="shbar" class="pdfbar"></div><p id="shmsg" class="hint">Opening…</p><div id="shbox" data-id="${s.id}"></div>`;
+  if (s) return `${slimBar}<div class="banner">${strip}<div id="shbar" class="pdfbar"></div></div><p id="shmsg" class="hint">Opening…</p><div id="shbox" data-id="${s.id}"></div>`;
   return l.length || C.game === 'book' ? strip + g.sheet() : g.sheet() + strip;
 }
 A.shOpen = d => { C.sheet = d.id; save(); setTab('sheet'); };
-A.shPg = d => { const s = Sheets.cur(); Sheets.sel = null; $('#panel').scrollTop = 0; return Sheets.page(s.page + +d.n).then(saveSoon); };
+A.shPg = d => { const s = Sheets.cur(); Sheets.sel = null; Bars.pageTop(); return Sheets.page(s.page + +d.n).then(saveSoon); };
 A.shZoom = d => { Sheets.zoom = clamp(Sheets.zoom + +d.n, 1, 3); return Sheets.page(); };
 A.shTool = d => { Sheets.tool = d.t; Sheets.bar(); };
 A.shOk = () => { document.activeElement?.blur(); Sheets.sel = null; Sheets.marks(); Sheets.bar(); };

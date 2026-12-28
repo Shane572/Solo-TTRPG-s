@@ -41,7 +41,7 @@ function enter() {
   <section class="story" aria-label="Story"><div class="tools"><input id="find" type="search" placeholder="Search the journal" aria-label="Search the journal"><button data-a="filter" id="fil">Hide rolls</button><button data-a="scene">${icon('plus')} Scene</button></div><div id="log"></div><div class="pen"><textarea id="pen" rows="2" placeholder="Write what happens…" aria-label="Write what happens"></textarea><div class="row"><button data-a="spur" class="quiet">I’m stuck</button><button class="main" data-a="note">${icon('pen')} Add to journal</button></div></div></section>
   <section class="panel" id="panel" aria-live="off"></section>
   <nav class="tabs" aria-label="Sections">${TABS.map(([k, n]) => `<button data-a="tab" data-t="${k}">${n}</button>`).join('')}</nav><button class="fab" data-a="tray" aria-label="Dice">${icon('dice')}</button></div>`;
-  $('#pen').value = C.draft || ''; draw(); $('#panel').scrollTop = 0;
+  $('#pen').value = C.draft || ''; draw(); $('#panel').scrollTop = 0; $('#panel').addEventListener('scroll', Bars.scroll, { passive: true });
 }
 function draw() {
   if (!C) return home(); const g = G[C.game];
@@ -49,6 +49,35 @@ function draw() {
   drawLog(); if (ui.stick) { ui.stick = false; const l = $('#log'); l.scrollTop = l.scrollHeight; }
   drawPanel();
 }
+// While you read a rulebook or a sheet, the bars at the top shrink to one slim strip.
+// Pulling the page back down, tapping the strip's button, or reaching the top brings them back.
+const Bars = {
+  slim: false, last: 0, moved: 0,
+  set(on) {
+    const p = $('#panel'), b = $('.banner'), top = $('.top'); if (!p) return;
+    if (on && (!b || p.scrollHeight - p.clientHeight < top.offsetHeight + 60)) return; // too short to be worth it
+    if (on && !Bars.slim) $('.play').style.setProperty('--top', top.offsetHeight + 'px');
+    Bars.slim = on; Bars.moved = 0; $('.play').classList.toggle('slim', on); Bars.draw();
+  },
+  scroll() {
+    const p = $('#panel'), y = p.scrollTop, d = y - Bars.last; Bars.last = y; if (!d || !$('.banner')) return;
+    if (y < 8) return Bars.slim && Bars.set(false);
+    // Being stopped at the very end is not a pull back, and nothing should cover a box that is being typed in.
+    if (d < 0 && (y >= p.scrollHeight - p.clientHeight - 2 || document.activeElement?.closest('#shbox'))) return;
+    Bars.moved = d > 0 === Bars.moved > 0 ? Bars.moved + d : d;
+    if (!Bars.slim && Bars.moved > 24) Bars.set(true); else if (Bars.slim && Bars.moved < -40) Bars.set(false);
+  },
+  // A new page starts at its top edge, without the bars coming back.
+  pageTop() { const p = $('#panel'), box = $('#pdfbox') || $('#shbox'); p.scrollTop = Bars.slim && box ? box.getBoundingClientRect().top - p.getBoundingClientRect().top + p.scrollTop - 56 : 0; Bars.last = p.scrollTop; Bars.moved = 0; },
+  draw() {
+    const h = $('#slim'); if (!h) return; h.onmousedown = e => e.preventDefault();
+    const s = $('#shbox') && Sheets.cur(), b = !s && Books.cur(), m = s && s.m.find(x => x.id === Sheets.sel), n = s ? Sheets.doc?.numPages : b?.pages, at = s ? s.page : b?.page, go = s ? 'shPg' : 'pg';
+    h.innerHTML = m ? `${btn('Smaller', 'shSize', { n: -1 })}${btn('Bigger', 'shSize', { n: 1 })}${btn('Delete', 'shDel', {}, 'danger')}${btn('Done', 'shOk', {}, 'main')}`
+      : `${n > 1 ? `${btn(icon('prev'), go, { n: -1 }, 'sq').replace('<button', '<button aria-label="Page back"')}<span>${at} of ${n}</span>${btn(icon('next'), go, { n: 1 }, 'sq').replace('<button', '<button aria-label="Next page"')}` : ''}<b>${esc((s || b || {}).n)}</b>${btn(icon('down'), 'bars', {}, 'sq').replace('<button', '<button aria-label="Show all the buttons"')}`;
+  }
+};
+A.bars = () => Bars.set(false);
+const slimBar = '<div class="slimbar"><div id="slim"></div></div>';
 function setTab(t) { ui.tab = t; const p = $('.play'); if (!p) return; drawPanel(true); }
 function drawPanel(fresh) {
   const p = $('#panel'), g = G[C.game], y = p.scrollTop; $('.play').dataset.tab = ui.tab;
@@ -57,7 +86,7 @@ function drawPanel(fresh) {
   $('.play').classList.toggle('full', !!ui.full && (t === 'book' ? !!readable() : t === 'sheet' && !!Sheets.cur()));
   if (t === 'book' && !fresh && $('#pdf')) return; if (t === 'sheet' && !fresh && $('#shbox') && $('#shbox').dataset.id === C.sheet) return; if (t === 'map' && !fresh && $('#cv') && !g.map) return;
   p.dataset.t = t; p.innerHTML = { play: g.play, sheet: sheetTab, tables: tablesTab, notes: notesTab, map: mapTab, book: bookTab }[t]();
-  p.scrollTop = fresh ? 0 : y; if (t === 'map') SK.init(); if (t === 'book') Books.show(); if (t === 'sheet') Sheets.show();
+  p.scrollTop = fresh ? 0 : y; if (fresh || !$('.banner')) Bars.set(false); Bars.last = p.scrollTop; if (t === 'map') SK.init(); if (t === 'book') Books.show(); if (t === 'sheet') Sheets.show();
 }
 A.tab = d => { closeSheet(); setTab(d.t); };
 A.filter = () => { ui.filter = ui.filter === 'all' ? 'w' : 'all'; $('#fil').textContent = ui.filter === 'all' ? 'Hide rolls' : 'Show rolls'; drawLog(); };
@@ -140,13 +169,13 @@ const Books = {
     if (!Books.doc) return; const m = Books.cur(); m.page = clamp(n, 1, Books.doc.numPages); Books.keep(); const cv = $('#pdf'); if (!cv) return;
     const run = Books.run = (Books.run || 0) + 1, p = await Books.doc.getPage(m.page); if (run !== Books.run || !$('#pdfbox')) return; Books.busy?.cancel(); const w = $('#pdfbox').clientWidth, v0 = p.getViewport({ scale: 1 }), dpr = Math.min(2, devicePixelRatio || 1), sc = w / v0.width * Books.zoom, v = p.getViewport({ scale: sc * dpr }); if (!$('#pdf')) return;
     cv.width = v.width; cv.height = v.height; cv.style.width = v.width / dpr + 'px'; Books.busy = p.render({ canvasContext: cv.getContext('2d'), viewport: v }); try { await Books.busy.promise; } catch (e) { if (e.name !== 'RenderingCancelledException') throw e; }
-    if ($('#pdfpg')) { $('#pdfpg').value = m.page; $('#pdfof').textContent = `of ${m.pages}`; $('#pdfmark').textContent = m.marks?.some(x => x.p === m.page) ? 'Marked' : 'Mark page'; } if ($('#pdfmsg')) $('#pdfmsg').textContent = '';
+    if ($('#pdfpg')) { $('#pdfpg').value = m.page; $('#pdfof').textContent = `of ${m.pages}`; $('#pdfmark').textContent = m.marks?.some(x => x.p === m.page) ? 'Marked' : 'Mark page'; } if ($('#pdfmsg')) $('#pdfmsg').textContent = ''; Bars.draw();
   }
 };
 const readable = () => Books.list.find(x => x.id === C.book);
 function bookTab() {
   const b = readable();
-  return `<div class="row shelf">${Books.list.filter(x => x.kind !== 'sheet' || x.id === C.book).map(x => btn(esc(x.n), 'bkOpen', { id: x.id }, x.id === C.book ? 'on' : '')).join('')}${btn(icon('plus') + ' Add a PDF', 'addBook')}${b ? btn('How to play from a PDF', 'bkOpen', { id: '' }) : ''}</div>${b ? `<div class="pdfbar row">${btn(icon('prev'), 'pg', { n: -1 }, 'sq')}<input id="pdfpg" type="number" inputmode="numeric" min="1" value="${b.page || 1}" aria-label="Page"><span id="pdfof">of ${b.pages || '…'}</span>${btn(icon('next'), 'pg', { n: 1 }, 'sq')}${btn(icon('minus'), 'pz', { n: -.25 }, 'sq')}${btn(icon('plus'), 'pz', { n: .25 }, 'sq')}<button id="pdfmark" data-a="pmark">Mark page</button>${btn('Find', 'pfind')}${btn('Contents', 'pcont')}${fullBtn()}</div><p id="pdfmsg" class="hint">Opening…</p><div id="pdfbox"><canvas id="pdf"></canvas></div><div class="row">${btn('Remove this PDF from the app', 'bkDel', { id: b.id }, 'danger')}</div>` : `<div class="rules">${G[C.game].rules()}</div>`}`;
+  return `${b ? slimBar + '<div class="banner">' : ''}<div class="row shelf">${Books.list.filter(x => x.kind !== 'sheet' || x.id === C.book).map(x => btn(esc(x.n), 'bkOpen', { id: x.id }, x.id === C.book ? 'on' : '')).join('')}${btn(icon('plus') + ' Add a PDF', 'addBook')}${b ? btn('How to play from a PDF', 'bkOpen', { id: '' }) : ''}</div>${b ? `<div class="pdfbar row">${btn(icon('prev'), 'pg', { n: -1 }, 'sq')}<input id="pdfpg" type="number" inputmode="numeric" min="1" value="${b.page || 1}" aria-label="Page"><span id="pdfof">of ${b.pages || '…'}</span>${btn(icon('next'), 'pg', { n: 1 }, 'sq')}${btn(icon('minus'), 'pz', { n: -.25 }, 'sq')}${btn(icon('plus'), 'pz', { n: .25 }, 'sq')}<button id="pdfmark" data-a="pmark">Mark page</button>${btn('Find', 'pfind')}${btn('Contents', 'pcont')}${fullBtn()}</div></div><p id="pdfmsg" class="hint">Opening…</p><div id="pdfbox"><canvas id="pdf"></canvas></div><div class="row">${btn('Remove this PDF from the app', 'bkDel', { id: b.id }, 'danger')}</div>` : `<div class="rules">${G[C.game].rules()}</div>`}`;
 }
 // On Android, a file can also arrive from another app: Share, or Open with.
 window.onIncoming = async () => {
@@ -156,7 +185,7 @@ window.onIncoming = async () => {
 };
 window.noPicker = pdf => sheet('Use your Files app', `<p>This tablet has no file picker for apps to use, but there is another way in.</p><ol><li>Open your tablet’s <b>Files</b> app.</li><li>Find the ${pdf ? 'PDF' : 'backup. The app saves them in Downloads, in the Solo RPG folder'}.</li><li>Hold it, then choose <b>Share</b> or <b>Open with</b>, and pick <b>Solo RPG table</b>.</li></ol>`);
 A.bkOpen = d => { C.book = d.id; save(); setTab('book'); }; A.bkDel = d => confirmBox('Remove this PDF?', 'It is only removed from this app. Your original file is not touched.', 'Remove it', () => { dropPdf(d.id); C.book = ''; save(); setTab('book'); });
-A.pg = d => { $('#panel').scrollTop = 0; Books.page((Books.cur()?.page || 1) + +d.n); }; A.pz = d => { Books.zoom = clamp(Books.zoom + +d.n, 1, 3); Books.page(Books.cur().page); }; A.pgo = d => { closeSheet(); $('#panel').scrollTop = 0; Books.page(+d.p); };
+A.pg = d => { Bars.pageTop(); Books.page((Books.cur()?.page || 1) + +d.n); }; A.pz = d => { Books.zoom = clamp(Books.zoom + +d.n, 1, 3); Books.page(Books.cur().page); }; A.pgo = d => { closeSheet(); Bars.pageTop(); Books.page(+d.p); };
 A.pmark = () => { const m = Books.cur(); if (!m) return; m.marks ||= []; const i = m.marks.findIndex(x => x.p === m.page); if (i >= 0) { m.marks.splice(i, 1); Books.keep(); return Books.page(m.page); } sheet('Mark this page', `<label>What is on it?<input id="mk" placeholder="Combat rules"></label><div class="row end">${btn('Mark it', 'pmarkGo', {}, 'main')}</div>`); };
 A.pmarkGo = () => { const m = Books.cur(); m.marks.push({ p: m.page, n: $('#mk').value.trim() || 'Page ' + m.page }); m.marks.sort((a, b) => a.p - b.p); Books.keep(); closeSheet(); Books.page(m.page); };
 A.pcont = async () => { if (!Books.doc) return; const m = Books.cur(), out = []; const o = (await Books.doc.getOutline()) || []; const go = async (l, d) => { for (const x of l) { if (out.length > 300) return; try { const dest = typeof x.dest === 'string' ? await Books.doc.getDestination(x.dest) : x.dest; if (dest) out.push([x.title, await Books.doc.getPageIndex(dest[0]) + 1, d]); } catch { /* broken link in the PDF */ } if (d < 1 && x.items) await go(x.items, d + 1); } }; await go(o, 0);
