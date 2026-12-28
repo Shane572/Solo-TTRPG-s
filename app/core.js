@@ -18,7 +18,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); return true; } catch { toast('This device is out of space for the app. Save a backup from the menu, then delete an old game.'); return false; } },
   del(k) { try { localStorage.removeItem(k); } catch { /* nothing to remove */ } }
 };
-const S = Object.assign({ own: false, coach: true, big: false }, LS.get('sr:settings', {}));
+const S = Object.assign({ own: false, coach: true, big: false, write: false }, LS.get('sr:settings', {}));
 const saveSettings = () => LS.set('sr:settings', S);
 let index = LS.get('sr:index', []), undoStack = [], lastJson = '', saveTimer = 0;
 function save() {
@@ -107,12 +107,12 @@ const sizeOf = t => Math.max(...t.r.map(r => r[1]));
 async function rollTable(id) {
   const t = TBL(id); if (!t) return { n: '?', text: '', v: 0, s: 100 };
   const s = sizeOf(t), [v] = await dice([{ s, l: 'd' + s }], t.n), row = t.r.find(r => v >= r[0] && v <= r[1]);
-  return { n: t.n, text: row ? row[2] : 'Nothing listed for this number.', v, s };
+  return { n: t.n, text: row ? plain(row[2]) : 'Nothing listed for this number.', raw: row ? row[2] : '', next: row?.[3], v, s };
 }
 A.tbl = async d => {
   const r = await rollTable(d.id), t = TBL(d.id);
-  log({ k: 'oracle', h: t.n, b: r.text, dice: [{ s: r.s, v: r.v }] }); save(); draw();
-  sheet(t.n, `${diceRow([{ s: r.s, v: r.v }])}<div class="big"><p>${esc(r.text)}</p></div><p class="hint">What could that mean in your story right now? Your first idea is usually good enough.</p><div class="row end"><button data-a="tbl" data-id="${esc(d.id)}">Roll again</button><button class="main" data-a="writeUp">Write about it</button></div><details><summary>See the whole table</summary><table class="tt">${t.r.map(x => `<tr class="${r.v >= x[0] && r.v <= x[1] ? 'hit' : ''}"><td>${x[0] === x[1] ? x[0] : x[0] + '–' + x[1]}</td><td>${esc(x[2])}</td></tr>`).join('')}</table></details>`);
+  if (C) { log({ k: 'oracle', h: t.n, b: r.text, dice: [{ s: r.s, v: r.v }] }); save(); draw(); } const price = d.id === 'moves/pay_the_price' && C?.iw?.made;
+  sheet(t.n, `${diceRow([{ s: r.s, v: r.v }])}<div class="big">${ORACLE[d.id] ? md(r.raw) : `<p>${esc(r.text)}</p>`}</div><p class="hint">What could that mean in your story right now? Your first idea is usually good enough.</p>${price ? PRICE('') : ''}${r.next && TBL(r.next) ? `<div class="row">${btn(`${icon('dice')} Roll on ${esc(TBL(r.next).n)}`, 'tbl', { id: r.next })}</div>` : ''}<div class="row end"><button data-a="tbl" data-id="${esc(d.id)}">Roll again</button>${S.write && C ? btn('Write about it', 'writeUp', {}, 'main') : btn('Done', 'closeSheet', {}, 'main')}</div><details><summary>See the whole table</summary><table class="tt">${t.r.map(x => `<tr class="${r.v >= x[0] && r.v <= x[1] ? 'hit' : ''}"><td>${x[0] === x[1] ? x[0] : x[0] + '–' + x[1]}</td><td>${ORACLE[d.id] ? flat(x[2]) : esc(x[2])}</td></tr>`).join('')}</table></details>`);
 };
 A.writeUp = () => { closeSheet(); setTab('story'); setTimeout(() => $('#pen')?.focus(), 60); };
 
@@ -130,7 +130,7 @@ function drawLog() {
   const l = C.log.filter(e => (ui.filter === 'all' || e.k === 'note' || e.k === 'scene') && (!q || ((e.h || '') + ' ' + (e.b || '')).toLowerCase().includes(q)));
   const v = l.slice(-ui.shown), box = $('#log'); if (!box) return;
   let day = '';
-  box.innerHTML = (l.length > v.length ? `<button class="more" data-a="earlier">Show earlier entries</button>` : '') + (v.length ? v.map(e => { const d = new Date(e.t).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }); const h = d !== day ? `<h4 class="day">${d}</h4>` : ''; day = d; return h + entry(e); }).join('') : `<p class="empty">${q ? 'No entries match.' : 'Your story will be written here. Rolls add themselves; you write the rest.'}</p>`);
+  box.innerHTML = (l.length > v.length ? `<button class="more" data-a="earlier">Show earlier entries</button>` : '') + (v.length ? v.map(e => { const d = new Date(e.t).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }); const h = d !== day ? `<h4 class="day">${d}</h4>` : ''; day = d; return h + entry(e); }).join('') : `<p class="empty">${q ? 'No entries match.' : S.write ? 'Your story will be written here. Rolls add themselves; you write the rest.' : 'Every roll and what came of it is listed here, so you can look back while you write in your notebook.'}</p>`);
 }
 A.earlier = () => { ui.shown += 200; drawLog(); };
 A.note = () => { const p = $('#pen'), t = p.value.trim(); if (!t) return p.focus(); log({ k: 'note', b: t }); p.value = ''; C.draft = ''; ui.stick = true; save(); draw(); };
@@ -143,7 +143,7 @@ A.delEntry = d => { C.log = C.log.filter(x => x.id !== d.id); closeSheet(); save
 A.scene = () => {
   sheet('Start a scene', `<p>A scene is one place and one situation, like a scene in a film. Say where you are and what is about to happen.</p><label>Where, or a title<input id="sh" placeholder="The bridge at dusk"></label><label>What is going on? What do you want here?<textarea id="sb" rows="4" placeholder="I need to get across before the light goes."></textarea></label><div class="row"><button data-a="sceneIdea">${icon('dice')} Give me an idea</button></div><p id="sidea" class="hint"></p><div class="row end"><button class="main" data-a="sceneGo">Begin</button></div>`);
 };
-A.sceneIdea = async () => { const place = await placeIdea(), a = await rollTable('action'), b = await rollTable('theme'); if (!$('#sh')) return; $('#sh').value = place; $('#sidea').textContent = `Two words to spark it: ${a.text} and ${b.text}. What is happening here?`; };
+A.sceneIdea = async () => { const place = `${(await rollTable('place/descriptor')).text} ${(await rollTable('place/location')).text.toLowerCase()}`, a = await rollTable('action_and_theme/action'), b = await rollTable('action_and_theme/theme'); if (!$('#sh')) return; $('#sh').value = place; $('#sidea').textContent = `Two words to spark it: ${a.text} and ${b.text}. What is happening here?`; };
 A.sceneGo = () => { const h = $('#sh').value.trim() || 'A new scene'; log({ k: 'scene', h, b: $('#sb').value.trim() }); C.scene = h; ui.stick = true; closeSheet(); save(); draw(); };
 
 // ---------- files in and out ----------
@@ -155,21 +155,21 @@ async function saveFile(name, text, type = 'text/plain') {
 }
 const fname = s => (s || 'story').replace(/[^\w -]+/g, '').trim().replace(/\s+/g, '-').slice(0, 50) || 'story';
 A.exportMd = () => {
-  const L = [`# ${C.name}`, `*${C.hero.name || ''}*`, ''];
+  const L = [`# ${C.hero.name || C.name}`, C.hero.look ? `*${C.hero.look}*` : '', ''];
   for (const e of C.log) L.push(e.k === 'scene' ? `\n## ${e.h}\n${e.b || ''}` : e.k === 'note' ? `\n${e.b}\n` : `> **${e.h}**${e.tl || e.tier != null ? ` (${e.tl || TIER[e.tier]})` : ''} ${e.b || ''}${e.dice ? ` [${e.dice.map(d => d.v).join(', ')}]` : ''}\n`);
-  saveFile(fname(C.name) + '.md', L.join('\n'), 'text/markdown');
+  saveFile(fname(C.hero.name || C.name) + '.md', L.join('\n'), 'text/markdown');
 };
 A.backup = async () => { save(); let sk = null; try { sk = await DB.get('sketch', C.id); } catch { /* no sketches */ }
   const files = []; for (const id of new Set((C.sheets || []).map(s => s.b))) { const m = Books.list.find(b => b.id === id), b = await DB.get('books', id).catch(() => null); if (m && b) files.push({ id, n: m.n, size: m.size, kind: 'sheet', data: await toB64(b) }); }
-  saveFile(fname(C.name) + '-backup.json', JSON.stringify({ app: 'solo-rpg', v: 1, campaign: C, sketch: sk || null, files }), 'application/json'); };
+  saveFile(fname(C.hero.name || C.name) + '-backup.json', JSON.stringify({ app: 'solo-rpg', v: 1, campaign: C, sketch: sk || null, files }), 'application/json'); };
 A.restore = () => { const i = $('#file'); i.accept = '.json,application/json'; i.value = ''; i.onchange = async () => { if (i.files[0]) closeSheet(), restoreText(await i.files[0].text()); }; i.click(); };
 async function restoreText(text) {
   if (C) save();
-  try { const j = JSON.parse(text); if (j.app !== 'solo-rpg' || !j.campaign) throw 0; if (!G[j.campaign.game]) return toast('That backup is from a built-in game that is no longer in the app.');
-    const c = j.campaign; if (index.some(x => x.id === c.id)) { c.id = uid(); c.name += ' (copy)'; }
+  try { const j = JSON.parse(text); if (j.app !== 'solo-rpg' || !j.campaign) throw 0; if (!KNOWN.includes(j.campaign.game)) return toast('That backup is from another game. This app is only for Ironsworn now.');
+    const c = j.campaign; if (index.some(x => x.id === c.id)) { c.id = uid(); c.name = (c.name || c.hero?.name || '') + ' (copy)'; }
     if (j.sketch) await DB.put('sketch', c.id, j.sketch);
     for (const f of j.files || []) if (!Books.list.some(b => b.id === f.id)) { await DB.put('books', f.id, fromB64(f.data)); Books.list.push({ id: f.id, n: f.n, size: f.size, kind: f.kind, page: 1, marks: [] }); Books.keep(); }
-    C = c; lastJson = ''; save(); C = null; home(); toast('Your game is back.');
+    C = fit(c); lastJson = ''; save(); C = null; home(); toast('Your character is back.');
   } catch { toast('That file is not a backup from this app.'); }
 }
 
